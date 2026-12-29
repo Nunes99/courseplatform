@@ -23,10 +23,11 @@ A continuação da M4 está implementada no código e validada numa base Postgre
 17 descartável (migrações completas, provisionamento concorrente sem duplicação,
 associação do `OWNER`, ativação, suspensão com revogação de sessão, reativação e
 arquivo sem apagar a identidade). O backup sintético também foi restaurado numa
-segunda base descartável. A migração `20261013090000` **não foi aplicada em
-produção**. Também não foi
-criada uma segunda instituição. A interface disponibiliza operações separadas
-de provisionamento, associação do primeiro `OWNER` e mudança do estado
+segunda base descartável. A aplicação compatível foi publicada no commit
+`7949d47` e a migração `20261013090000` foi aplicada no projeto de produção
+`qzjtnpynxlpgdlwznueo`, por decisão explícita de prosseguir sem backup real
+verificado. **Não foi criada uma segunda instituição.** A interface disponibiliza
+operações separadas de provisionamento, associação do primeiro `OWNER` e mudança do estado
 operacional, cada uma com confirmação do slug, motivo, controlo de concorrência
 e auditoria. `GLOBAL_OWNER` e `PLATFORM_ADMIN` podem executar estas operações;
 `SUPPORT`, `AUDITOR` e `OWNER` institucional não podem.
@@ -116,7 +117,7 @@ que exatamente uma linha foi selecionada antes do `commit`.
 7. Confirmar que um `OWNER` institucional sem linha em `platform_operators`
    recebe credenciais globais inválidas.
 
-Para a continuação da M4, use o processo versionado após backup e dry-run:
+Para futuras instalações, o procedimento recomendado é:
 
 1. Repetir na base descartável os testes de migração, concorrência e fluxo
    operacional; confirmar a cópia recuperável e o procedimento de restauro.
@@ -134,8 +135,8 @@ Para a continuação da M4, use o processo versionado após backup e dry-run:
 migração aplicada antes de publicar o backend da M4 pode tornar o site
 indisponível mesmo que o SQL termine com sucesso.
 
-Este documento não autoriza aplicar a migração ou criar instituições em
-produção. Essas ações continuam separadas da conclusão do código.
+O provisionamento e a ativação de instituições continuam a exigir decisões
+operacionais separadas. A aplicação desta migração não autorizou essas ações.
 
 ## Ensaio local de backup e restauro da M4
 
@@ -154,30 +155,38 @@ o backup sintético foram removidos após a verificação.
 Este ensaio valida o procedimento local e a recuperabilidade dos dados
 sintéticos da M4; **não valida um backup real de produção**. Um dump PostgreSQL
 também não inclui os objetos dos buckets Supabase Storage, que exigem inventário,
-cópia e restauro próprios. Antes de qualquer migração de produção, confirmar um
-backup recuperável, ensaiar o seu restauro num ambiente isolado com acesso
-autorizado e verificar separadamente os objetos de Storage.
+cópia e restauro próprios. Para migrações futuras, confirmar um backup
+recuperável, ensaiar o seu restauro num ambiente isolado com acesso autorizado e
+verificar separadamente os objetos de Storage. Na aplicação de M4 em produção,
+esta salvaguarda foi dispensada por decisão explícita do proprietário.
 
-## Pré-verificação de produção sem alteração de dados
+## Pré-verificação e aplicação em produção
 
-No projeto `qzjtnpynxlpgdlwznueo`, consultas apenas de leitura confirmaram a
-versão de aplicação `20261012120000`, uma organização, um pedido de onboarding
-em `SUBMITTED` e nenhuma ligação já provisionada. O gatilho legado de staff e
-as duas constraints antigas do pedido estão presentes; a coluna nova de isenção
-de membership ainda não existe. Estes são os pré-requisitos esperados para a
-migração `20261013090000` testada localmente.
+Antes da migração, no projeto `qzjtnpynxlpgdlwznueo`, consultas apenas de
+leitura confirmaram a versão de aplicação `20261012120000`, uma organização, um
+pedido de onboarding em `SUBMITTED` e nenhuma ligação já provisionada. O gatilho
+legado de staff e as duas constraints antigas do pedido estavam presentes; a
+coluna nova de isenção de membership ainda não existia. Estes eram os
+pré-requisitos esperados para a migração `20261013090000` testada localmente.
 
-Há um operador global com papel de escrita ativo, três perfis administrativos e
-um `OWNER` institucional ativo. O projeto está no plano gratuito e tem 80
-objetos no Storage. Não foi encontrado um backup real acessível através da
-ligação disponível; o ensaio de restauro real foi adiado. **Esta pré-verificação
-não é autorização para executar a migração sem cópia recuperável** e não cria
-uma segunda instituição.
+Havia um operador global com papel de escrita ativo, três perfis administrativos e
+um `OWNER` institucional ativo. O projeto está no plano gratuito e tinha 80
+objetos no Storage na pré-verificação. Não foi encontrado um backup real acessível
+através da ligação disponível; o ensaio de restauro real foi adiado por decisão
+do proprietário. A ausência de cópia recuperável permanece um risco operacional.
 
-## Rollback operacional
+A publicação compatível foi confirmada com readiness 200 no esquema antigo.
+Depois da migração, as consultas confirmaram versão `20261013090000`, novas
+constraints validadas, índice único presente, isenção do gatilho de staff ativa,
+uma organização e nenhum pedido provisionado. Readiness, `/`, `/admin` e
+`/platform` responderam 200; não surgiram erros de execução recentes na Vercel.
 
-O rollback da aplicação deve voltar para a versão anterior antes de remover as
-novas tabelas. As tabelas são aditivas e podem permanecer sem utilização. Não
-elimine candidaturas ou auditoria durante um rollback emergencial. A remoção
+## Recuperação operacional
+
+Após a migração `20261013090000`, não publicar a versão antiga da aplicação:
+ela não reconhece a nova versão do esquema. Em caso de incidente, privilegiar
+uma correção compatível com o esquema atual. Qualquer reversão do esquema exige
+um procedimento separado, testado e acompanhado de cópia recuperável. Não
+elimine candidaturas ou auditoria durante uma intervenção emergencial. A remoção
 física, se algum dia for necessária, deve ser uma migração separada após exportar
 e validar os dados.

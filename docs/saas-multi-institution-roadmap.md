@@ -480,7 +480,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M1 Contexto na autenticação | Concluída e validada |
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
-| M4 Administração global | Fundação aplicada e login global validado; provisionamento concorrente, primeiro OWNER verificado, suspensão, reativação e arquivo aprovados em PostgreSQL 17 descartável; backup sintético restaurado e verificado numa segunda base local; pré-verificação de produção apenas de leitura concluída; migração de conclusão não aplicada em produção; backup real, configuração comercial, exportação integral e segundo tenant permanecem pendentes |
+| M4 Administração global | Aplicação compatível publicada e migração `20261013090000` aplicada em produção; readiness e acessos principais confirmados; provisionamento, primeiro OWNER e estados operacionais testados em PostgreSQL 17 descartável; backup real, configuração comercial, exportação integral e segundo tenant permanecem pendentes |
 | M5 Publicação editorial | Não iniciada |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
@@ -489,10 +489,9 @@ Antes de M4–M7 precisam de decisão explícita:
 
 ## Próxima ação autorizável
 
-Definir os requisitos de exportação e retenção; quando houver cópia recuperável,
-ensaiar o restauro de um backup real autorizado em ambiente isolado.
-Para o rollout, identificar o projeto de deploy correto e publicar primeiro o
-backend M4 compatível com as versões antiga e nova do esquema; só então aplicar
-a migração versionada em produção e verificar o readiness. A criação da
+Criar uma cópia recuperável de produção e ensaiar o seu restauro em ambiente
+isolado, incluindo a verificação separada dos objetos de Storage; esta salvaguarda
+ficou pendente por decisão de prosseguir com a M4 sem backup real. Definir os
+requisitos de exportação, retenção e configuração comercial. A criação da
 segunda organização e a associação do primeiro `OWNER` são ações posteriores
-e independentes; nenhum pedido pronto é provisionado automaticamente.
+e independentes; nenhum pedido pronto foi provisionado automaticamente.
