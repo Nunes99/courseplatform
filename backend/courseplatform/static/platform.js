@@ -231,6 +231,7 @@ function openOrganizationDialog(organizationId) {
   const org = platformData?.organizations?.find(item => item.organizationId === organizationId);
   if (!org) return;
   const canManage = Boolean(platformData.provisioningEnabled) && ['GLOBAL_OWNER', 'PLATFORM_ADMIN'].includes(platformData.operator.role);
+  const draft = org.draftConfiguration || { features: {}, limits: {}, branding: {}, domains: [] };
   const transitions = {
     ACTIVE: ['SUSPENDED'],
     SUSPENDED: [...(org.ownerCount ? ['ACTIVE'] : []), ...(organizationId === 'ORG-LMTWEBNAIRS' ? [] : ['ARCHIVED'])],
@@ -238,6 +239,20 @@ function openOrganizationDialog(organizationId) {
   }[org.status] || [];
   const overlay = managementDialog('Gerir instituição', org.displayName, `
     <div class="management-summary"><span>Identificador: <strong>${escapeHtml(org.slug)}</strong></span><span>Estado: ${statusBadge(org.status)}</span><span>Responsáveis ativos: <strong>${Number(org.ownerCount) || 0}</strong></span></div>
+    ${canManage && org.status !== 'ARCHIVED' ? `
+      <form class="management-form" id="draftConfigurationForm">
+        <h3>Configuração em rascunho</h3>
+        <p>Esta configuração fica registada para revisão. Não altera acessos, limites reais, domínios públicos nem cobrança.</p>
+        <div class="field"><label for="draftFeatures">Funcionalidades (JSON: código e verdadeiro/falso)</label><textarea id="draftFeatures" name="features" spellcheck="false" required>${escapeHtml(JSON.stringify(draft.features || {}, null, 2))}</textarea></div>
+        <div class="field"><label for="draftLimits">Limites propostos (JSON: código e número inteiro)</label><textarea id="draftLimits" name="limits" spellcheck="false" required>${escapeHtml(JSON.stringify(draft.limits || {}, null, 2))}</textarea></div>
+        <div class="field"><label for="draftBrandName">Nome visual</label><input id="draftBrandName" name="displayName" maxlength="160" value="${escapeHtml(draft.branding?.displayName || '')}"></div>
+        <div class="field"><label for="draftLogoUrl">URL HTTPS do logótipo</label><input id="draftLogoUrl" name="logoUrl" type="url" maxlength="500" value="${escapeHtml(draft.branding?.logoUrl || '')}"></div>
+        <div class="field"><label for="draftColor">Cor principal (hexadecimal)</label><input id="draftColor" name="primaryColor" pattern="#[0-9A-Fa-f]{6}" placeholder="#00365B" value="${escapeHtml(draft.branding?.primaryColor || '')}"></div>
+        <div class="field"><label for="draftDomains">Domínios pretendidos (um por linha, sem protocolo)</label><textarea id="draftDomains" name="domains" spellcheck="false">${escapeHtml((draft.domains || []).join('\n'))}</textarea></div>
+        <div class="field"><label for="draftReason">Motivo da alteração</label><textarea id="draftReason" name="reason" minlength="10" maxlength="2000" required></textarea></div>
+        <div class="field"><label for="draftConfirmation">Confirme ${escapeHtml(org.slug)}</label><input id="draftConfirmation" name="confirmation" autocomplete="off" required></div>
+        <div class="review-dialog-actions"><button class="primary-button" type="submit">Guardar rascunho</button></div>
+      </form>` : ''}
     ${canManage && org.status === 'SUSPENDED' && !org.ownerCount ? `
       <form class="management-form" id="firstOwnerForm">
         <h3>Associar primeiro responsável</h3><p>Utilize apenas uma conta ativa cujo email já foi verificado. Nenhuma conta nova será criada para a pessoa.</p>
@@ -259,8 +274,36 @@ function openOrganizationDialog(organizationId) {
   const extra = { expectedUpdatedAt: org.updatedAt };
   const ownerForm = overlay.querySelector('#firstOwnerForm');
   const statusForm = overlay.querySelector('#organizationStatusForm');
+  const draftForm = overlay.querySelector('#draftConfigurationForm');
   if (ownerForm) bindManagementForm(overlay, ownerForm, `${path}/first-owner`, 'POST', extra);
   if (statusForm) bindManagementForm(overlay, statusForm, `${path}/status`, 'PATCH', extra);
+  if (draftForm) draftForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = draftForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const values = Object.fromEntries(new FormData(draftForm).entries());
+      const features = JSON.parse(values.features);
+      const limits = JSON.parse(values.limits);
+      if (!features || Array.isArray(features) || typeof features !== 'object' ||
+          !limits || Array.isArray(limits) || typeof limits !== 'object') {
+        throw new Error('Funcionalidades e limites devem ser objetos JSON.');
+      }
+      const branding = Object.fromEntries(['displayName', 'logoUrl', 'primaryColor']
+        .filter(key => values[key]?.trim()).map(key => [key, values[key].trim()]));
+      const domains = values.domains.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+      await request(`${path}/draft-configuration`, {
+        method: 'PATCH', body: JSON.stringify({ features, limits, branding, domains,
+          reason: values.reason, confirmation: values.confirmation, ...extra })
+      });
+      overlay.remove();
+      showToast('Rascunho guardado e registado na auditoria.');
+      await loadDashboard();
+    } catch (error) {
+      showToast(error instanceof SyntaxError ? 'Verifique a sintaxe JSON das funcionalidades e dos limites.' : error.message);
+      if (error.code === 'PLATFORM_RECORD_CHANGED') { overlay.remove(); await loadDashboard(); }
+    } finally { button.disabled = false; }
+  });
 }
 
 function detailValue(value, fallback = 'Não informado') {

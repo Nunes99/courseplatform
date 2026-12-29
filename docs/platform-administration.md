@@ -53,9 +53,55 @@ e auditoria. `GLOBAL_OWNER` e `PLATFORM_ADMIN` podem executar estas operações;
 Planos comerciais, quotas, funcionalidades contratadas, domínios personalizados
 e branding de novas organizações não são ativados pelo provisionamento. O
 pedido mantém esses dados para revisão, mas o registo criado usa apenas o plano
-`STANDARD` e funcionalidades desativadas. A exportação integral por tenant e
-o acesso delegado a dados académicos exigem contratos e validação próprios;
+`STANDARD` e funcionalidades desativadas. A restauração automática por tenant
+e o acesso delegado a dados académicos exigem contratos e validação próprios;
 não são simulados como capacidades prontas.
+
+## Configuração institucional em rascunho
+
+Operadores `GLOBAL_OWNER` e `PLATFORM_ADMIN` podem guardar propostas de
+funcionalidades, limites, identidade visual e domínios no painel `/platform`.
+Cada alteração exige a versão atual do registo, confirmação do slug e motivo;
+fica auditada sem guardar o conteúdo da proposta no evento. O rascunho é
+guardado em `organizations.settings_json.draftConfiguration` e **não é aplicado**
+aos acessos, às quotas reais, ao DNS, ao catálogo ou à faturação. Não há preços
+nem funcionalidades contratadas presumidos. Instituições arquivadas não podem
+ser alteradas por este fluxo.
+
+## Exportação operacional por instituição
+
+O comando `scripts/export_institution.py` prepara um ZIP numa pasta segura fora
+do repositório, após confirmar uma sessão ativa de `GLOBAL_OWNER` ou
+`PLATFORM_ADMIN`. O pacote inclui registos institucionais alcançáveis pelos
+vínculos de chave estrangeira explicitamente aprovados, perfis mínimos das
+identidades partilhadas e ficheiros Storage associados. Exclui hashes de
+palavras-passe, sessões, tokens de recuperação e configurações globais.
+Um manifesto regista contagens, localização e SHA-256 de cada ficheiro; o
+comando `--verify` valida a integridade sem ligação à base. A exportação é
+auditada e nunca apaga dados nem altera o estado da instituição.
+
+Para criar o pacote, configurar localmente `COURSEPLATFORM_EXPORT_DATABASE_URL`
+com uma ligação operacional autorizada à base e as credenciais de leitura do
+Storage (`SUPABASE_URL` e `SUPABASE_SECRET_KEY` ou
+`SUPABASE_SERVICE_ROLE_KEY`). Não guardar essas credenciais no repositório nem
+colocá-las na linha de comandos. Executar:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/export_institution.py --organization-id ORG-EXEMPLO --output C:\CaminhoSeguro\instituicao.zip
+.\.venv\Scripts\python.exe scripts/export_institution.py --verify C:\CaminhoSeguro\instituicao.zip
+```
+
+O token da sessão global é pedido de forma interativa. O ZIP contém dados
+pessoais em claro: proteger o destino e definir retenção antes de o utilizar.
+É um pacote de portabilidade, **não um backup da plataforma nem um restauro
+automático**. O procedimento rejeita ficheiros ou volumes acima dos limites
+operacionais e rejeita a falta de uma das tabelas incluídas; novas tabelas
+exigem revisão manual da lista de exportação. A primeira instituição
+contém ficheiros Storage legados sem prefixo institucional; enquanto for a
+única instituição, o pacote inclui todos os objetos do Storage. Com várias
+instituições, inclui apenas ficheiros referenciados pelos registos exportados
+ou por caminhos da instituição e dos seus cursos. Objetos legados sem vínculo
+não podem ser atribuídos com segurança e exigem reconciliação manual.
 
 ## Fluxo de onboarding
 

@@ -2,6 +2,7 @@ import json
 import re
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..contracts import ApiError, database_api_error, iso, success
 from ..db import EXPECTED_SCHEMA_VERSION, connection
@@ -91,13 +92,17 @@ def _serialize_operator(row: dict[str, Any]) -> dict[str, Any]:
 
 def _serialize_organization(row: dict[str, Any]) -> dict[str, Any]:
     settings = row.get("settings_json") or {}
+    settings = settings if isinstance(settings, dict) else {}
     return {
         "organizationId": row["organization_id"],
         "slug": row.get("slug") or "",
         "displayName": row.get("display_name") or "",
         "legalName": row.get("legal_name") or "",
         "status": row.get("status") or "",
-        "settings": settings if isinstance(settings, dict) else {},
+        "settings": settings,
+        "draftConfiguration": settings.get("draftConfiguration") or {
+            "features": {}, "limits": {}, "branding": {}, "domains": []
+        },
         "memberCount": int(row.get("member_count") or 0),
         "courseCount": int(row.get("course_count") or 0),
         "ownerCount": int(row.get("owner_count") or 0),
@@ -204,6 +209,54 @@ def _require_confirmation(current: dict[str, Any], payload: dict[str, Any]) -> s
     if len(reason) < 10:
         raise ApiError("PLATFORM_REASON_REQUIRED", "Registe um motivo com pelo menos 10 caracteres.")
     return reason
+
+
+def _validate_draft_configuration(payload: dict[str, Any]) -> dict[str, Any]:
+    features = payload.get("features") or {}
+    limits = payload.get("limits") or {}
+    branding = payload.get("branding") or {}
+    domains = payload.get("domains") or []
+    code = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
+    if len(features) > 40 or any(not isinstance(key, str) or not code.fullmatch(key) or type(value) is not bool
+                                  for key, value in features.items()):
+        raise ApiError("INVALID_DRAFT_FEATURES", "As funcionalidades em rascunho são inválidas.")
+    if len(limits) > 20 or any(not isinstance(key, str) or not code.fullmatch(key) or type(value) is not int
+                                or not 0 <= value <= 1_000_000_000
+                                for key, value in limits.items()):
+        raise ApiError("INVALID_DRAFT_LIMITS", "Os limites em rascunho são inválidos.")
+    allowed_branding = {"displayName", "logoUrl", "primaryColor"}
+    if set(branding) - allowed_branding or any(type(value) is not str or len(value) > 500
+                                                for value in branding.values()):
+        raise ApiError("INVALID_DRAFT_BRANDING", "A identidade visual em rascunho é inválida.")
+    if len(branding.get("displayName") or "") > 160:
+        raise ApiError("INVALID_DRAFT_BRANDING", "O nome visual é demasiado longo.")
+    color = str(branding.get("primaryColor") or "").strip()
+    if color and not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+        raise ApiError("INVALID_DRAFT_BRANDING", "Use uma cor hexadecimal de seis dígitos.")
+    logo_url = str(branding.get("logoUrl") or "").strip()
+    try:
+        parsed_logo_url = urlsplit(logo_url)
+    except ValueError as error:
+        raise ApiError("INVALID_DRAFT_BRANDING", "O endereço do logótipo é inválido.") from error
+    if logo_url and (parsed_logo_url.scheme != "https" or not parsed_logo_url.hostname
+                     or parsed_logo_url.username or parsed_logo_url.password):
+        raise ApiError("INVALID_DRAFT_BRANDING", "O endereço do logótipo deve usar HTTPS.")
+    normalized_domains = []
+    for domain in domains:
+        value = str(domain).strip().lower()
+        if (len(value) > 253 or not re.fullmatch(
+                r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+",
+                value)):
+            raise ApiError("INVALID_DRAFT_DOMAIN", "Indique domínios válidos, sem protocolo nem caminho.")
+        normalized_domains.append(value)
+    if len(normalized_domains) > 20 or len(set(normalized_domains)) != len(normalized_domains):
+        raise ApiError("INVALID_DRAFT_DOMAIN", "A lista de domínios é demasiado longa ou tem duplicados.")
+    return {
+        "features": features,
+        "limits": limits,
+        "branding": {key: value.strip() for key, value in branding.items() if value.strip()},
+        "domains": normalized_domains,
+    }
 
 
 def _require_m4_schema(conn) -> None:
@@ -822,6 +875,55 @@ def change_organization_status(token: str, organization_id: str, payload: dict[s
             _platform_audit(conn, operator["operator_id"], "ORGANIZATION_STATUS_CHANGED",
                             "ORGANIZATION", organization_id,
                             {"from": current["status"], "to": target_status, "reason": reason})
+            conn.commit()
+    except ApiError:
+        raise
+    except Exception as error:
+        raise database_api_error(error) from error
+    return success({"organization": _serialize_organization(updated), "unchanged": False})
+
+
+def update_organization_draft_configuration(
+    token: str, organization_id: str, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Store reviewed configuration without activating any commercial or runtime rule."""
+    draft = _validate_draft_configuration(payload)
+    try:
+        with connection() as conn:
+            _session, operator = _platform_context_with_conn(conn, token, PLATFORM_WRITE_ROLES)
+            _require_m4_schema(conn)
+            current = conn.execute(
+                "select * from courseplatform.organizations where organization_id = %s for update",
+                (organization_id,),
+            ).fetchone()
+            if not current:
+                raise ApiError("ORGANIZATION_NOT_FOUND", "Instituição não encontrada.")
+            if current["status"] == "ARCHIVED":
+                raise ApiError("ORGANIZATION_ARCHIVED", "A instituição arquivada não pode ser alterada.")
+            _require_current_version(current, payload)
+            reason = _require_confirmation(current, payload)
+            settings = current.get("settings_json") or {}
+            if not isinstance(settings, dict):
+                raise ApiError("INVALID_ORGANIZATION_SETTINGS", "A configuração institucional é inválida.")
+            previous = settings.get("draftConfiguration") or {}
+            if previous == draft:
+                conn.commit()
+                return success({"organization": _serialize_organization(current), "unchanged": True})
+            updated = conn.execute(
+                """
+                update courseplatform.organizations
+                set settings_json = %s::jsonb, updated_at = now()
+                where organization_id = %s returning *
+                """,
+                (json.dumps({**settings, "draftConfiguration": draft}), organization_id),
+            ).fetchone()
+            _platform_audit(
+                conn, operator["operator_id"], "ORGANIZATION_DRAFT_CONFIGURATION_UPDATED",
+                "ORGANIZATION", organization_id,
+                {"reason": reason, "changedSections": [
+                    key for key in draft if previous.get(key) != draft[key]
+                ], "runtimeActivated": False},
+            )
             conn.commit()
     except ApiError:
         raise

@@ -102,6 +102,13 @@ class OrganizationStatusRequest(PlatformConfirmationRequest):
     status: Literal["ACTIVE", "SUSPENDED", "ARCHIVED"]
 
 
+class OrganizationDraftConfigurationRequest(PlatformConfirmationRequest):
+    features: dict[str, bool] = Field(default_factory=dict)
+    limits: dict[str, int] = Field(default_factory=dict)
+    branding: dict[str, str] = Field(default_factory=dict)
+    domains: list[str] = Field(default_factory=list)
+
+
 def _payload(model: StrictRequest) -> dict[str, Any]:
     return model.model_dump(by_alias=True, exclude_none=True)
 
@@ -198,4 +205,14 @@ async def change_organization_status(
     platform_token: str = Header(alias="X-Platform-Token", min_length=1),
 ):
     return await _execute(platform_domain.change_organization_status,
+                          platform_token, organization_id, _payload(payload))
+
+
+@router.patch("/organizations/{organization_id}/draft-configuration", responses=ERROR_RESPONSES)
+async def update_organization_draft_configuration(
+    organization_id: str,
+    payload: OrganizationDraftConfigurationRequest,
+    platform_token: str = Header(alias="X-Platform-Token", min_length=1),
+):
+    return await _execute(platform_domain.update_organization_draft_configuration,
                           platform_token, organization_id, _payload(payload))

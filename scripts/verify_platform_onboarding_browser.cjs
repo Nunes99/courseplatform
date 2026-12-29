@@ -96,6 +96,14 @@ async function main() {
         dashboard.organizations[1] = { ...dashboard.organizations[1], status: payload.status, updatedAt: '2026-10-12T12:08:00Z' };
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { organization: dashboard.organizations[1] } }) });
       }
+      if (url.pathname === '/api/v1/platform/organizations/ORG-NEW/draft-configuration' && request.method() === 'PATCH') {
+        const payload = JSON.parse(request.postData());
+        management.push({ action: 'draft', payload });
+        dashboard.organizations[1] = { ...dashboard.organizations[1],
+          draftConfiguration: { features: payload.features, limits: payload.limits,
+            branding: payload.branding, domains: payload.domains }, updatedAt: '2026-10-12T12:09:00Z' };
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { organization: dashboard.organizations[1] } }) });
+      }
       return route.fulfill({ status: 404, body: '' });
     });
 
@@ -149,17 +157,31 @@ async function main() {
     assert.equal(dashboard.organizations[1].status, 'SUSPENDED');
     await page.getByRole('button', { name: 'Gerir' }).last().click();
     const organizationDialog = page.getByRole('dialog', { name: 'Gerir instituição' });
-    await organizationDialog.getByLabel('Email da conta verificada').fill('owner@example.test');
-    await organizationDialog.getByLabel('Motivo').first().fill('Responsável institucional verificado.');
-    await organizationDialog.getByLabel('Confirme nova-instituicao').first().fill('nova-instituicao');
-    await organizationDialog.getByRole('button', { name: 'Associar responsável' }).click();
+    const ownerForm = organizationDialog.locator('#firstOwnerForm');
+    await ownerForm.getByLabel('Email da conta verificada').fill('owner@example.test');
+    await ownerForm.getByLabel('Motivo').fill('Responsável institucional verificado.');
+    await ownerForm.getByLabel('Confirme nova-instituicao').fill('nova-instituicao');
+    await ownerForm.getByRole('button', { name: 'Associar responsável' }).click();
     await page.getByRole('button', { name: 'Gerir' }).last().click();
     const statusDialog = page.getByRole('dialog', { name: 'Gerir instituição' });
-    await statusDialog.getByLabel('Novo estado').selectOption('ACTIVE');
-    await statusDialog.getByLabel('Motivo').fill('Responsável associado e ativação aprovada.');
-    await statusDialog.getByLabel('Confirme nova-instituicao').fill('nova-instituicao');
-    await statusDialog.getByRole('button', { name: 'Guardar novo estado' }).click();
-    assert.deepEqual(management.map(item => item.action), ['provision', 'owner', 'status']);
+    const statusForm = statusDialog.locator('#organizationStatusForm');
+    await statusForm.getByLabel('Novo estado').selectOption('ACTIVE');
+    await statusForm.getByLabel('Motivo').fill('Responsável associado e ativação aprovada.');
+    await statusForm.getByLabel('Confirme nova-instituicao').fill('nova-instituicao');
+    await statusForm.getByRole('button', { name: 'Guardar novo estado' }).click();
+    await page.getByRole('button', { name: 'Gerir' }).last().click();
+    const draftDialog = page.getByRole('dialog', { name: 'Gerir instituição' });
+    const draftForm = draftDialog.locator('#draftConfigurationForm');
+    await draftForm.getByLabel(/Funcionalidades/).fill('{"chat":true}');
+    await draftForm.getByLabel(/Limites propostos/).fill('{"students":100}');
+    await draftForm.getByLabel(/Cor principal/).fill('#00365B');
+    await draftForm.getByLabel(/Domínios pretendidos/).fill('escola.example');
+    await draftForm.getByLabel('Motivo da alteração').fill('Proposta institucional em revisão.');
+    await draftForm.getByLabel('Confirme nova-instituicao').fill('nova-instituicao');
+    await draftForm.getByRole('button', { name: 'Guardar rascunho' }).click();
+    assert.deepEqual(management.map(item => item.action), ['provision', 'owner', 'status', 'draft']);
+    assert.equal(management[3].payload.features.chat, true);
+    assert.equal(management[3].payload.domains[0], 'escola.example');
     assert.equal(dashboard.organizations[1].status, 'ACTIVE');
     dashboard.provisioningEnabled = false;
     dashboard.onboardingRequests[0].status = 'READY_FOR_PROVISIONING';

@@ -324,10 +324,16 @@ Entregas:
 
 - painel `/platform` separado;
 - criar, suspender e arquivar organizações;
-- convite do primeiro `OWNER` institucional;
-- limites, funcionalidades, branding, domínios e estado operacional;
+- associação do primeiro `OWNER` institucional a uma conta já verificada;
+- limites, funcionalidades, branding e domínios configuráveis em rascunho
+  auditado, sem ativação automática ou cobrança; estado operacional controlado;
 - impersonação apenas se contratada, temporária, justificada e auditada;
-- exportação e encerramento de tenant sem apagar históricos silenciosamente.
+- exportação operacional verificável e arquivo sem apagar históricos.
+
+No âmbito acordado para a M4, o pacote de exportação não é um backup de
+desastre nem um restauro automático. Preços, quotas efetivas, domínios ativos,
+impersonação e eliminação de dados dependem de decisões comerciais e legais
+posteriores. Nenhuma segunda instituição é criada nesta fase.
 
 Testes de saída:
 
@@ -480,7 +486,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M1 Contexto na autenticação | Concluída e validada |
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
-| M4 Administração global | Aplicação compatível publicada e migração `20261013090000` aplicada em produção; readiness e acessos principais confirmados; provisionamento, primeiro OWNER e estados operacionais testados em PostgreSQL 17 descartável; backup real, configuração comercial, exportação integral e segundo tenant permanecem pendentes |
+| M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
 | M5 Publicação editorial | Não iniciada |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
@@ -489,9 +495,8 @@ Antes de M4–M7 precisam de decisão explícita:
 
 ## Próxima ação autorizável
 
-Criar uma cópia recuperável de produção e ensaiar o seu restauro em ambiente
-isolado, incluindo a verificação separada dos objetos de Storage; esta salvaguarda
-ficou pendente por decisão de prosseguir com a M4 sem backup real. Definir os
-requisitos de exportação, retenção e configuração comercial. A criação da
-segunda organização e a associação do primeiro `OWNER` são ações posteriores
-e independentes; nenhum pedido pronto foi provisionado automaticamente.
+Iniciar o modelo editorial M5 com dados sintéticos. Uma cópia
+recuperável e um ensaio de restauro da base e do Storage ficam adiados por
+decisão do proprietário, que considera os dados atuais apenas de teste. Antes
+de eliminar estudantes, ativar uma segunda organização ou prometer portabilidade
+com restauro, rever retenção, configuração comercial e salvaguardas operacionais.

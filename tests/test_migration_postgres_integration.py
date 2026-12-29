@@ -1,6 +1,8 @@
 import json
 import os
+import tempfile
 import unittest
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -14,6 +16,8 @@ from backend.courseplatform.contracts import ApiError, iso
 from backend.courseplatform.db import EXPECTED_SCHEMA_VERSION
 from backend.courseplatform.domains import platform
 from backend.courseplatform.security import hash_secret
+from scripts import export_institution
+from scripts.export_institution import collect_institution_records, create_export, verify_export
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +138,136 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
                 "select 1 from pg_roles where rolname = 'courseplatform_runtime'"
             ).fetchone()
         )
+
+    def test_institution_export_follows_ownership_without_crossing_tenants(self):
+        self._apply(migration_files())
+        self.conn.execute(
+            """
+            insert into courseplatform.organizations
+              (organization_id, slug, display_name, status)
+            values ('ORG-EXPORT-B', 'export-b', 'Instituição B', 'SUSPENDED');
+            insert into courseplatform.courses
+              (course_id, course_code, title, organization_id)
+            values
+              ('COURSE-EXPORT-A', 'EXPORT-A', 'Curso A', 'ORG-LMTWEBNAIRS'),
+              ('COURSE-EXPORT-B', 'EXPORT-B', 'Curso B', 'ORG-EXPORT-B');
+            insert into courseplatform.lessons (lesson_id, course_id, title)
+            values
+              ('LESSON-EXPORT-A', 'COURSE-EXPORT-A', 'Aula A'),
+              ('LESSON-EXPORT-B', 'COURSE-EXPORT-B', 'Aula B');
+            """
+        )
+        with psycopg.connect(TEST_DATABASE_URL, row_factory=dict_row) as scoped:
+            rows = collect_institution_records(scoped, "ORG-EXPORT-B")
+        self.assertEqual(["ORG-EXPORT-B"], [row["organization_id"] for row in rows["organizations"]])
+        self.assertEqual(["COURSE-EXPORT-B"], [row["course_id"] for row in rows["courses"]])
+        self.assertEqual(["LESSON-EXPORT-B"], [row["lesson_id"] for row in rows["lessons"]])
+
+    def test_institution_export_package_is_audited_and_excludes_other_tenant(self):
+        self._apply(migration_files())
+        self.conn.execute(
+            """
+            create table storage.objects (bucket_id text not null, name text not null);
+            insert into storage.objects (bucket_id, name)
+            values
+              ('courseplatform-submissions', 'ORG-EXPORT-B/submission/test/content.pdf'),
+              ('courseplatform-submissions', 'ORG-LMTWEBNAIRS/submission/test/content.pdf');
+            insert into courseplatform.organizations
+              (organization_id, slug, display_name, status)
+            values ('ORG-EXPORT-B', 'export-b', 'Instituição B', 'SUSPENDED');
+            insert into courseplatform.courses
+              (course_id, course_code, title, organization_id)
+            values
+              ('COURSE-EXPORT-A', 'EXPORT-A', 'Curso A', 'ORG-LMTWEBNAIRS'),
+              ('COURSE-EXPORT-B', 'EXPORT-B', 'Curso B', 'ORG-EXPORT-B');
+            insert into courseplatform.students
+              (student_id, full_name, email, status, email_verified_at)
+            values ('STU-EXPORT-OP', 'Operador', 'export@example.test', 'ACTIVE', now());
+            insert into courseplatform.platform_operators
+              (operator_id, student_id, operator_role, status)
+            values ('POP-EXPORT', 'STU-EXPORT-OP', 'GLOBAL_OWNER', 'ACTIVE');
+            """
+        )
+        self.conn.execute(
+            """
+            insert into courseplatform.platform_sessions
+              (session_token, operator_id, expires_at, active)
+            values (%s, 'POP-EXPORT', now() + interval '1 hour', true)
+            """,
+            (hash_secret("export-local-token"),),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "instituicao-b.zip"
+            with patch.dict(os.environ, {"COURSEPLATFORM_EXPORT_DATABASE_URL": TEST_DATABASE_URL}), \
+                 self.assertRaisesRegex(ValueError, "sessão ativa"):
+                create_export("ORG-EXPORT-B", "token-invalido", destination)
+            self.assertFalse(destination.exists())
+            with patch.dict(os.environ, {"COURSEPLATFORM_EXPORT_DATABASE_URL": TEST_DATABASE_URL}), \
+                 patch.object(export_institution, "download_private_object", return_value=b"%PDF-test") as download:
+                manifest = create_export("ORG-EXPORT-B", "export-local-token", destination)
+            self.assertTrue(destination.is_file())
+            self.assertEqual(1, len(manifest["objects"]))
+            self.assertEqual("ORG-EXPORT-B/submission/test/content.pdf", manifest["objects"][0]["path"])
+            self.assertEqual("courseplatform-submissions", download.call_args.args[0])
+            self.assertEqual("ORG-EXPORT-B", verify_export(destination)["organizationId"])
+            with zipfile.ZipFile(destination) as archive:
+                courses = archive.read("records/courses.jsonl").decode("utf-8")
+                self.assertIn("COURSE-EXPORT-B", courses)
+                self.assertNotIn("COURSE-EXPORT-A", courses)
+            count = self.conn.execute(
+                "select count(*) from courseplatform.platform_audit_log "
+                "where action = 'ORGANIZATION_EXPORT_CREATED' and entity_id = 'ORG-EXPORT-B'"
+            ).fetchone()[0]
+            self.assertEqual(1, count)
+
+    def test_organization_draft_configuration_is_audited_without_activation(self):
+        self._apply(migration_files())
+        self.conn.execute(
+            """
+            insert into courseplatform.students
+              (student_id, full_name, email, status, email_verified_at)
+            values ('STU-DRAFT-OP', 'Operador', 'draft@example.test', 'ACTIVE', now());
+            insert into courseplatform.platform_operators
+              (operator_id, student_id, operator_role, status)
+            values ('POP-DRAFT', 'STU-DRAFT-OP', 'GLOBAL_OWNER', 'ACTIVE');
+            """
+        )
+        self.conn.execute(
+            """
+            insert into courseplatform.platform_sessions
+              (session_token, operator_id, expires_at, active)
+            values (%s, 'POP-DRAFT', now() + interval '1 hour', true)
+            """,
+            (hash_secret("draft-local-token"),),
+        )
+        current = self.conn.execute(
+            "select updated_at from courseplatform.organizations "
+            "where organization_id = 'ORG-LMTWEBNAIRS'"
+        ).fetchone()[0]
+        def db_connection():
+            return psycopg.connect(TEST_DATABASE_URL, row_factory=dict_row)
+        with patch.object(platform, "connection", side_effect=db_connection):
+            result = platform.update_organization_draft_configuration(
+                "draft-local-token", "ORG-LMTWEBNAIRS", {
+                    "expectedUpdatedAt": iso(current), "confirmation": "lmtwebnairs",
+                    "reason": "Proposta institucional em revisão.",
+                    "features": {"chat": True}, "limits": {"students": 100},
+                    "branding": {"primaryColor": "#00365B"},
+                    "domains": ["escola.example"],
+                },
+            )
+        self.assertFalse(result["data"]["unchanged"])
+        row = self.conn.execute(
+            "select settings_json, status from courseplatform.organizations "
+            "where organization_id = 'ORG-LMTWEBNAIRS'"
+        ).fetchone()
+        self.assertEqual("ACTIVE", row[1])
+        self.assertEqual(["escola.example"], row[0]["draftConfiguration"]["domains"])
+        audit = self.conn.execute(
+            "select details_json from courseplatform.platform_audit_log "
+            "where action = 'ORGANIZATION_DRAFT_CONFIGURATION_UPDATED'"
+        ).fetchone()[0]
+        self.assertFalse(audit["runtimeActivated"])
 
     def test_empty_database_receives_full_chain_and_repeat_preserves_data(self):
         files = migration_files()

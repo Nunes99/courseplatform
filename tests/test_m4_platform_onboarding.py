@@ -1,4 +1,5 @@
 import inspect
+import json
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -234,6 +235,58 @@ class M4TypedRouteTests(unittest.TestCase):
         self.assertIn("update courseplatform.sessions", status)
         self.assertIn("organization_owner_required", status)
 
+    def test_draft_configuration_is_validated_without_runtime_activation(self):
+        draft = platform._validate_draft_configuration({
+            "features": {"chat": True}, "limits": {"students": 100},
+            "branding": {"primaryColor": "#00365B"},
+            "domains": [" Escola.Example "]
+        })
+        self.assertEqual(["escola.example"], draft["domains"])
+        self.assertEqual({"chat": True}, draft["features"])
+        for invalid in (
+            {"features": {"chat": "yes"}},
+            {"limits": {"students": -1}},
+            {"branding": {"logoUrl": "http://example.test/logo.png"}},
+            {"branding": {"logoUrl": "https://[invalido"}},
+            {"features": {"unknown key": True}},
+            {"domains": ["example.test", "example.test"]},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ApiError):
+                platform._validate_draft_configuration(invalid)
+
+    def test_draft_configuration_is_global_only_audited_and_preserves_settings(self):
+        stamp = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+        current = {
+            "organization_id": "ORG-1", "slug": "instituicao-teste",
+            "status": "SUSPENDED", "updated_at": stamp,
+            "settings_json": {"planCode": "STANDARD", "onboardingRequestId": "ONB-1"},
+        }
+        updated = {**current, "settings_json": {
+            **current["settings_json"], "draftConfiguration": {
+                "features": {"chat": True}, "limits": {}, "branding": {}, "domains": []
+            },
+        }}
+        conn = _FakeConnection([current, updated])
+        payload = {
+            "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+            "confirmation": "instituicao-teste", "reason": "Revisão do plano institucional.",
+            "features": {"chat": True}, "limits": {}, "branding": {}, "domains": [],
+        }
+        with patch.object(platform, "connection", return_value=conn), \
+             patch.object(platform, "_platform_context_with_conn", return_value=(
+                 {}, {"operator_id": "POP-1", "operator_role": "GLOBAL_OWNER"}
+             )) as context, \
+             patch.object(platform, "_require_m4_schema"), \
+             patch.object(platform, "_platform_audit") as audit:
+            result = platform.update_organization_draft_configuration("token", "ORG-1", payload)
+        self.assertEqual(platform.PLATFORM_WRITE_ROLES, context.call_args.args[2])
+        saved = json.loads(conn.queries[1][1][0])
+        self.assertEqual("ONB-1", saved["onboardingRequestId"])
+        self.assertTrue(saved["draftConfiguration"]["features"]["chat"])
+        self.assertFalse(audit.call_args.args[5]["runtimeActivated"])
+        self.assertEqual(1, conn.commits)
+        self.assertEqual("ORG-1", result["data"]["organization"]["organizationId"])
+
     def test_confirmation_and_concurrency_guards(self):
         current = {
             "slug": "instituicao-teste",
@@ -405,11 +458,25 @@ class M4ManagementGuardTests(unittest.TestCase):
         self.assertIn("/api/v1/platform/onboarding-requests/{request_id}/provision", paths)
         self.assertIn("/api/v1/platform/organizations/{organization_id}/first-owner", paths)
         self.assertIn("/api/v1/platform/organizations/{organization_id}/status", paths)
+        self.assertIn("/api/v1/platform/organizations/{organization_id}/draft-configuration", paths)
         payload = {
             "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
             "confirmation": "instituicao-teste",
             "reason": "Aprovação documental concluída.",
         }
+        draft_payload = {
+            **payload, "features": {"chat": True}, "limits": {"students": 100},
+            "branding": {"primaryColor": "#00365B"}, "domains": ["escola.example"],
+        }
+        with patch.object(platform, "update_organization_draft_configuration", return_value={
+            "success": True, "data": {"unchanged": False}
+        }) as draft_action:
+            draft_response = self.client.patch(
+                "/api/v1/platform/organizations/ORG-1/draft-configuration",
+                headers={"X-Platform-Token": "platform-token"}, json=draft_payload,
+            )
+        self.assertEqual(200, draft_response.status_code)
+        self.assertEqual(draft_payload, draft_action.call_args.args[2])
         with patch.object(platform, "provision_organization", return_value={"success": True, "data": {"replayed": False}}) as action:
             response = self.client.post(
                 "/api/v1/platform/onboarding-requests/ONB-1/provision",
