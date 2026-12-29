@@ -80,6 +80,28 @@ class OnboardingReviewRequest(StrictRequest):
     readiness_confirmation: str | None = Field(default=None, alias="readinessConfirmation", max_length=80)
 
 
+class PlatformConfirmationRequest(StrictRequest):
+    expected_updated_at: str = Field(alias="expectedUpdatedAt", min_length=1, max_length=64)
+    confirmation: str = Field(min_length=1, max_length=80)
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class FirstOwnerRequest(PlatformConfirmationRequest):
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized):
+            raise ValueError("Email inválido.")
+        return normalized
+
+
+class OrganizationStatusRequest(PlatformConfirmationRequest):
+    status: Literal["ACTIVE", "SUSPENDED", "ARCHIVED"]
+
+
 def _payload(model: StrictRequest) -> dict[str, Any]:
     return model.model_dump(by_alias=True, exclude_none=True)
 
@@ -147,3 +169,33 @@ async def review_onboarding(
         request_id,
         _payload(payload),
     )
+
+
+@router.post("/onboarding-requests/{request_id}/provision", responses=ERROR_RESPONSES)
+async def provision_onboarding(
+    request_id: str,
+    payload: PlatformConfirmationRequest,
+    platform_token: str = Header(alias="X-Platform-Token", min_length=1),
+):
+    return await _execute(platform_domain.provision_organization,
+                          platform_token, request_id, _payload(payload))
+
+
+@router.post("/organizations/{organization_id}/first-owner", responses=ERROR_RESPONSES)
+async def assign_first_owner(
+    organization_id: str,
+    payload: FirstOwnerRequest,
+    platform_token: str = Header(alias="X-Platform-Token", min_length=1),
+):
+    return await _execute(platform_domain.assign_first_owner,
+                          platform_token, organization_id, _payload(payload))
+
+
+@router.patch("/organizations/{organization_id}/status", responses=ERROR_RESPONSES)
+async def change_organization_status(
+    organization_id: str,
+    payload: OrganizationStatusRequest,
+    platform_token: str = Header(alias="X-Platform-Token", min_length=1),
+):
+    return await _execute(platform_domain.change_organization_status,
+                          platform_token, organization_id, _payload(payload))

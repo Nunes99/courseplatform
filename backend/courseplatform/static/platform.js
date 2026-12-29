@@ -11,6 +11,7 @@ const statusLabels = {
   ACTIVE: 'Ativa', SUSPENDED: 'Suspensa', ARCHIVED: 'Arquivada',
   SUBMITTED: 'Submetido', UNDER_REVIEW: 'Em análise',
   NEEDS_INFORMATION: 'Aguarda informação', READY_FOR_PROVISIONING: 'Pronto para provisionar',
+  PROVISIONED: 'Provisionada',
   REJECTED: 'Rejeitado', CANCELLED: 'Cancelado'
 };
 const reviewChecklistLabels = {
@@ -141,6 +142,7 @@ function renderDashboard(data) {
   platformData = data;
   const operator = data.operator;
   const canReview = ['GLOBAL_OWNER', 'PLATFORM_ADMIN'].includes(operator.role);
+  const canOperate = canReview && Boolean(data.provisioningEnabled);
   root.innerHTML = `
     <div class="platform-shell">
       <aside class="platform-sidebar">
@@ -149,7 +151,7 @@ function renderDashboard(data) {
         <nav class="platform-nav" aria-label="Administração global"><a href="#overview" aria-current="page" data-icon="O"><span>Visão geral</span></a><a href="#organizations" data-icon="I"><span>Instituições</span></a><a href="#onboarding" data-icon="A"><span>Onboarding</span></a></nav>
         <div class="sidebar-account"><strong>${escapeHtml(operator.fullName)}</strong><small>${escapeHtml(operator.role)}</small><button class="quiet-button" id="platformLogout" type="button">Terminar sessão</button></div>
       </aside>
-      <header class="platform-header"><strong>Administração global</strong><span class="environment-badge">Provisionamento desativado</span></header>
+      <header class="platform-header"><strong>Administração global</strong><span class="environment-badge">${data.provisioningEnabled ? 'Ativação manual e auditada' : 'Atualização da base de dados pendente'}</span></header>
       <main class="platform-main"><div class="content-width">
         <header class="page-heading"><div><p class="eyebrow">Operações SaaS</p><h1>Organizações e onboarding</h1><p>Supervisão global sem acesso implícito aos dados académicos dos tenants.</p></div><button class="secondary-button" id="refreshPlatform" type="button">Atualizar</button></header>
         <section class="metric-grid" aria-label="Resumo global">
@@ -158,8 +160,8 @@ function renderDashboard(data) {
           <div class="metric"><span>Em onboarding</span><strong>${data.summary.pendingOnboarding}</strong><small>Aguardam decisão</small></div>
           <div class="metric"><span>Prontas</span><strong>${data.summary.readyForProvisioning}</strong><small>Sem ativação automática</small></div>
         </section>
-        <section class="section" id="organizations"><div class="section-heading"><div><h2>Instituições</h2><p>Inventário operacional; dados académicos permanecem isolados.</p></div></div><div class="table-wrap"><table><thead><tr><th>Instituição</th><th>Estado</th><th>Membros</th><th>Cursos</th><th>Criação</th></tr></thead><tbody>${data.organizations.map(org => `<tr><td><strong>${escapeHtml(org.displayName)}</strong><small>${escapeHtml(org.slug)} · ${escapeHtml(org.organizationId)}</small></td><td>${statusBadge(org.status)}</td><td>${org.memberCount}</td><td>${org.courseCount}</td><td>${escapeHtml(new Date(org.createdAt).toLocaleDateString('pt-PT'))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-state">Nenhuma instituição registada.</td></tr>'}</tbody></table></div></section>
-        <section class="section" id="onboarding"><div class="section-heading"><div><h2>Pedidos de onboarding</h2><p>A decisão de prontidão permanece separada do provisionamento.</p></div></div><div class="table-wrap"><table><thead><tr><th>Instituição</th><th>Contacto</th><th>Submissão</th><th>Estado</th><th>Revisão</th></tr></thead><tbody>${data.onboardingRequests.map(item => `<tr><td><strong>${escapeHtml(item.displayName)}</strong><small>${escapeHtml(item.requestedSlug)} · ${escapeHtml(item.requestId)}</small></td><td><strong>${escapeHtml(item.contactName)}</strong><small>${escapeHtml(item.contactEmail)}</small></td><td>${escapeHtml(new Date(item.submittedAt).toLocaleDateString('pt-PT'))}</td><td>${statusBadge(item.status)}</td><td><button class="secondary-button" type="button" data-open-review="${escapeHtml(item.requestId)}">${canReview ? 'Rever pedido' : 'Consultar'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty-state">Nenhum pedido recebido.</td></tr>'}</tbody></table></div></section>
+        <section class="section" id="organizations"><div class="section-heading"><div><h2>Instituições</h2><p>Inventário operacional; dados académicos permanecem isolados.</p></div></div><div class="table-wrap"><table><thead><tr><th>Instituição</th><th>Estado</th><th>Responsável</th><th>Membros</th><th>Cursos</th><th>Gestão</th></tr></thead><tbody>${data.organizations.map(org => `<tr><td><strong>${escapeHtml(org.displayName)}</strong><small>${escapeHtml(org.slug)} · ${escapeHtml(org.organizationId)}</small></td><td>${statusBadge(org.status)}</td><td>${org.ownerCount ? 'Associado' : 'Em falta'}</td><td>${org.memberCount}</td><td>${org.courseCount}</td><td><button class="secondary-button" type="button" data-open-organization="${escapeHtml(org.organizationId)}">${canOperate ? 'Gerir' : 'Consultar'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty-state">Nenhuma instituição registada.</td></tr>'}</tbody></table></div></section>
+        <section class="section" id="onboarding"><div class="section-heading"><div><h2>Pedidos de onboarding</h2><p>Revisão, provisionamento e ativação são operações separadas.</p></div></div><div class="table-wrap"><table><thead><tr><th>Instituição</th><th>Contacto</th><th>Submissão</th><th>Estado</th><th>Ações</th></tr></thead><tbody>${data.onboardingRequests.map(item => `<tr><td><strong>${escapeHtml(item.displayName)}</strong><small>${escapeHtml(item.requestedSlug)} · ${escapeHtml(item.requestId)}</small></td><td><strong>${escapeHtml(item.contactName)}</strong><small>${escapeHtml(item.contactEmail)}</small></td><td>${escapeHtml(new Date(item.submittedAt).toLocaleDateString('pt-PT'))}</td><td>${statusBadge(item.status)}</td><td class="table-actions"><button class="secondary-button" type="button" data-open-review="${escapeHtml(item.requestId)}">${canReview && item.status !== 'PROVISIONED' ? 'Rever pedido' : 'Consultar'}</button>${canOperate && item.status === 'READY_FOR_PROVISIONING' ? `<button class="primary-button" type="button" data-provision="${escapeHtml(item.requestId)}">Provisionar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="empty-state">Nenhum pedido recebido.</td></tr>'}</tbody></table></div></section>
       </div></main>
     </div>`;
   document.querySelector('#platformLogout').addEventListener('click', logout);
@@ -167,6 +169,98 @@ function renderDashboard(data) {
   document.querySelectorAll('[data-open-review]').forEach(button => button.addEventListener('click', () => {
     openOnboardingReview(button.dataset.openReview);
   }));
+  document.querySelectorAll('[data-provision]').forEach(button => button.addEventListener('click', () => {
+    openProvisionDialog(button.dataset.provision);
+  }));
+  document.querySelectorAll('[data-open-organization]').forEach(button => button.addEventListener('click', () => {
+    openOrganizationDialog(button.dataset.openOrganization);
+  }));
+}
+
+function managementDialog(title, subtitle, content) {
+  const overlay = document.createElement('div');
+  overlay.className = 'dialog-overlay';
+  overlay.innerHTML = `
+    <section class="review-dialog management-dialog" role="dialog" aria-modal="true" aria-labelledby="managementDialogTitle">
+      <header class="review-dialog-header"><div><p class="eyebrow">Administração global</p><h2 id="managementDialogTitle">${escapeHtml(title)}</h2><p>${escapeHtml(subtitle)}</p></div><button class="icon-button" type="button" data-close-management aria-label="Fechar">×</button></header>
+      <div class="review-dialog-body">${content}</div>
+    </section>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelectorAll('[data-close-management]').forEach(button => button.addEventListener('click', close));
+  overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
+  overlay.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
+  overlay.querySelector('[data-close-management]')?.focus();
+  return overlay;
+}
+
+function bindManagementForm(overlay, form, path, method, extra = {}) {
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const values = Object.fromEntries(new FormData(form).entries());
+      await request(path, { method, body: JSON.stringify({ ...values, ...extra }) });
+      overlay.remove();
+      showToast('Operação concluída e registada na auditoria.');
+      await loadDashboard();
+    } catch (error) {
+      showToast(error.message);
+      if (error.code === 'PLATFORM_RECORD_CHANGED') { overlay.remove(); await loadDashboard(); }
+    } finally { button.disabled = false; }
+  });
+}
+
+function openProvisionDialog(requestId) {
+  const item = platformData?.onboardingRequests?.find(request => request.requestId === requestId);
+  if (!item || item.status !== 'READY_FOR_PROVISIONING') return;
+  const overlay = managementDialog('Provisionar instituição', item.displayName, `
+    <p class="management-note">Cria uma instituição <strong>suspensa e não publicada</strong>. Não ativa acessos, cursos ou domínios. O primeiro responsável e a ativação exigem ações posteriores.</p>
+    <form class="management-form" id="provisionForm">
+      <div class="field"><label for="provisionReason">Motivo da decisão</label><textarea id="provisionReason" name="reason" minlength="10" maxlength="2000" required></textarea></div>
+      <div class="field"><label for="provisionConfirmation">Confirme o identificador ${escapeHtml(item.requestedSlug)}</label><input id="provisionConfirmation" name="confirmation" autocomplete="off" required></div>
+      <div class="review-dialog-actions"><button class="secondary-button" type="button" data-close-management>Cancelar</button><button class="primary-button" type="submit">Criar instituição suspensa</button></div>
+    </form>`);
+  bindManagementForm(overlay, overlay.querySelector('#provisionForm'),
+    `/api/v1/platform/onboarding-requests/${encodeURIComponent(requestId)}/provision`, 'POST',
+    { expectedUpdatedAt: item.updatedAt });
+}
+
+function openOrganizationDialog(organizationId) {
+  const org = platformData?.organizations?.find(item => item.organizationId === organizationId);
+  if (!org) return;
+  const canManage = Boolean(platformData.provisioningEnabled) && ['GLOBAL_OWNER', 'PLATFORM_ADMIN'].includes(platformData.operator.role);
+  const transitions = {
+    ACTIVE: ['SUSPENDED'],
+    SUSPENDED: [...(org.ownerCount ? ['ACTIVE'] : []), ...(organizationId === 'ORG-LMTWEBNAIRS' ? [] : ['ARCHIVED'])],
+    ARCHIVED: []
+  }[org.status] || [];
+  const overlay = managementDialog('Gerir instituição', org.displayName, `
+    <div class="management-summary"><span>Identificador: <strong>${escapeHtml(org.slug)}</strong></span><span>Estado: ${statusBadge(org.status)}</span><span>Responsáveis ativos: <strong>${Number(org.ownerCount) || 0}</strong></span></div>
+    ${canManage && org.status === 'SUSPENDED' && !org.ownerCount ? `
+      <form class="management-form" id="firstOwnerForm">
+        <h3>Associar primeiro responsável</h3><p>Utilize apenas uma conta ativa cujo email já foi verificado. Nenhuma conta nova será criada para a pessoa.</p>
+        <div class="field"><label for="ownerEmail">Email da conta verificada</label><input id="ownerEmail" name="email" type="email" autocomplete="off" required></div>
+        <div class="field"><label for="ownerReason">Motivo</label><textarea id="ownerReason" name="reason" minlength="10" maxlength="2000" required></textarea></div>
+        <div class="field"><label for="ownerConfirmation">Confirme ${escapeHtml(org.slug)}</label><input id="ownerConfirmation" name="confirmation" autocomplete="off" required></div>
+        <div class="review-dialog-actions"><button class="primary-button" type="submit">Associar responsável</button></div>
+      </form>` : ''}
+    ${canManage && transitions.length ? `
+      <form class="management-form" id="organizationStatusForm">
+        <h3>Alterar estado operacional</h3><p>Suspender ou arquivar revoga as sessões institucionais. Os dados e históricos são preservados. Reativar não publica a instituição no catálogo.</p>
+        <div class="field"><label for="organizationTargetStatus">Novo estado</label><select id="organizationTargetStatus" name="status" required>${transitions.map(status => `<option value="${status}">${escapeHtml(statusLabels[status])}</option>`).join('')}</select></div>
+        <div class="field"><label for="organizationReason">Motivo</label><textarea id="organizationReason" name="reason" minlength="10" maxlength="2000" required></textarea></div>
+        <div class="field"><label for="organizationConfirmation">Confirme ${escapeHtml(org.slug)}</label><input id="organizationConfirmation" name="confirmation" autocomplete="off" required></div>
+        <div class="review-dialog-actions"><button class="primary-button" type="submit">Guardar novo estado</button></div>
+      </form>` : ''}
+    ${!canManage || (!transitions.length && (org.ownerCount || org.status !== 'SUSPENDED')) ? '<p class="management-note">Não existem ações disponíveis para esta instituição no estado atual.</p>' : ''}`);
+  const path = `/api/v1/platform/organizations/${encodeURIComponent(organizationId)}`;
+  const extra = { expectedUpdatedAt: org.updatedAt };
+  const ownerForm = overlay.querySelector('#firstOwnerForm');
+  const statusForm = overlay.querySelector('#organizationStatusForm');
+  if (ownerForm) bindManagementForm(overlay, ownerForm, `${path}/first-owner`, 'POST', extra);
+  if (statusForm) bindManagementForm(overlay, statusForm, `${path}/status`, 'PATCH', extra);
 }
 
 function detailValue(value, fallback = 'Não informado') {
@@ -177,7 +271,7 @@ function openOnboardingReview(requestId) {
   const item = platformData?.onboardingRequests?.find(request => request.requestId === requestId);
   if (!item) return;
   const canReview = ['GLOBAL_OWNER', 'PLATFORM_ADMIN'].includes(platformData.operator.role);
-  const terminal = ['REJECTED', 'CANCELLED'].includes(item.status);
+  const terminal = ['REJECTED', 'CANCELLED', 'PROVISIONED'].includes(item.status);
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay';
   overlay.innerHTML = `

@@ -11,7 +11,8 @@ const dashboard = {
   summary: { organizations: 1, activeOrganizations: 1, pendingOnboarding: 1, readyForProvisioning: 0 },
   organizations: [{
     organizationId: 'ORG-TEST', slug: 'instituicao-atual', displayName: 'Instituição Atual',
-    status: 'ACTIVE', memberCount: 12, courseCount: 3, createdAt: '2026-01-01T10:00:00Z'
+    status: 'ACTIVE', memberCount: 12, ownerCount: 1, courseCount: 3,
+    createdAt: '2026-01-01T10:00:00Z', updatedAt: '2026-01-01T10:00:00Z'
   }],
   onboardingRequests: [{
     requestId: 'ONB-TEST', requestedSlug: 'nova-instituicao', displayName: 'Nova Instituição',
@@ -21,13 +22,14 @@ const dashboard = {
     reviewNotes: '', reviewChecklist: {}, status: 'UNDER_REVIEW',
     submittedAt: '2026-10-12T12:00:00Z', updatedAt: '2026-10-12T12:05:00Z'
   }],
-  provisioningEnabled: false
+  provisioningEnabled: true
 };
 
 async function main() {
   const output = path.join(root, 'tmp/ui/platform-onboarding');
   await fs.mkdir(output, { recursive: true });
   const submissions = [];
+  const management = [];
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -67,6 +69,32 @@ async function main() {
         dashboard.onboardingRequests[0] = { ...dashboard.onboardingRequests[0], status: 'READY_FOR_PROVISIONING', reviewChecklist: payload.reviewChecklist };
         dashboard.summary = { ...dashboard.summary, pendingOnboarding: 0, readyForProvisioning: 1 };
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { request: dashboard.onboardingRequests[0], provisioningEnabled: false } }) });
+      }
+      if (url.pathname === '/api/v1/platform/onboarding-requests/ONB-TEST/provision' && request.method() === 'POST') {
+        const payload = JSON.parse(request.postData());
+        management.push({ action: 'provision', payload });
+        assert.equal(payload.confirmation, 'nova-instituicao');
+        dashboard.onboardingRequests[0] = {
+          ...dashboard.onboardingRequests[0], status: 'PROVISIONED', provisionedOrganizationId: 'ORG-NEW'
+        };
+        dashboard.organizations.push({
+          organizationId: 'ORG-NEW', slug: 'nova-instituicao', displayName: 'Nova Instituição',
+          status: 'SUSPENDED', memberCount: 0, ownerCount: 0, courseCount: 0,
+          createdAt: '2026-10-12T12:06:00Z', updatedAt: '2026-10-12T12:06:00Z'
+        });
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { replayed: false } }) });
+      }
+      if (url.pathname === '/api/v1/platform/organizations/ORG-NEW/first-owner' && request.method() === 'POST') {
+        const payload = JSON.parse(request.postData());
+        management.push({ action: 'owner', payload });
+        dashboard.organizations[1] = { ...dashboard.organizations[1], ownerCount: 1, updatedAt: '2026-10-12T12:07:00Z' };
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { ownerAssigned: true } }) });
+      }
+      if (url.pathname === '/api/v1/platform/organizations/ORG-NEW/status' && request.method() === 'PATCH') {
+        const payload = JSON.parse(request.postData());
+        management.push({ action: 'status', payload });
+        dashboard.organizations[1] = { ...dashboard.organizations[1], status: payload.status, updatedAt: '2026-10-12T12:08:00Z' };
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { organization: dashboard.organizations[1] } }) });
       }
       return route.fulfill({ status: 404, body: '' });
     });
@@ -111,7 +139,34 @@ async function main() {
     assert.equal(submissions.length, 2);
     assert.equal(submissions[1].expectedUpdatedAt, '2026-10-12T12:05:00Z');
     assert.equal(submissions[1].readinessConfirmation, 'nova-instituicao');
-    assert.equal(dashboard.provisioningEnabled, false);
+    assert.equal(dashboard.organizations.length, 1, 'A revisão não cria uma instituição.');
+    await page.getByRole('button', { name: 'Provisionar' }).click();
+    const provisionDialog = page.getByRole('dialog', { name: 'Provisionar instituição' });
+    await provisionDialog.getByLabel('Motivo da decisão').fill('Identidade e condições aprovadas.');
+    await provisionDialog.getByLabel(/Confirme o identificador/).fill('nova-instituicao');
+    await provisionDialog.getByRole('button', { name: 'Criar instituição suspensa' }).click();
+    await page.getByText('Operação concluída e registada na auditoria.').waitFor();
+    assert.equal(dashboard.organizations[1].status, 'SUSPENDED');
+    await page.getByRole('button', { name: 'Gerir' }).last().click();
+    const organizationDialog = page.getByRole('dialog', { name: 'Gerir instituição' });
+    await organizationDialog.getByLabel('Email da conta verificada').fill('owner@example.test');
+    await organizationDialog.getByLabel('Motivo').first().fill('Responsável institucional verificado.');
+    await organizationDialog.getByLabel('Confirme nova-instituicao').first().fill('nova-instituicao');
+    await organizationDialog.getByRole('button', { name: 'Associar responsável' }).click();
+    await page.getByRole('button', { name: 'Gerir' }).last().click();
+    const statusDialog = page.getByRole('dialog', { name: 'Gerir instituição' });
+    await statusDialog.getByLabel('Novo estado').selectOption('ACTIVE');
+    await statusDialog.getByLabel('Motivo').fill('Responsável associado e ativação aprovada.');
+    await statusDialog.getByLabel('Confirme nova-instituicao').fill('nova-instituicao');
+    await statusDialog.getByRole('button', { name: 'Guardar novo estado' }).click();
+    assert.deepEqual(management.map(item => item.action), ['provision', 'owner', 'status']);
+    assert.equal(dashboard.organizations[1].status, 'ACTIVE');
+    dashboard.provisioningEnabled = false;
+    dashboard.onboardingRequests[0].status = 'READY_FOR_PROVISIONING';
+    await page.getByRole('button', { name: 'Atualizar' }).click();
+    await page.getByText('Atualização da base de dados pendente').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Gerir' }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Provisionar' }).count(), 0);
     assert.deepEqual(errors, []);
     console.log('Platform onboarding passed workflow, payload, desktop and mobile checks.');
   } finally {

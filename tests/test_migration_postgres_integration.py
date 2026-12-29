@@ -1,11 +1,19 @@
+import json
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from urllib.parse import urlsplit
+from unittest.mock import patch
 
 import psycopg
+from psycopg.rows import dict_row
 
+from backend.courseplatform.contracts import ApiError, iso
 from backend.courseplatform.db import EXPECTED_SCHEMA_VERSION
+from backend.courseplatform.domains import platform
+from backend.courseplatform.security import hash_secret
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -156,6 +164,161 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
         ).fetchone()[0]
         self.assertEqual(1, count)
         self.assertEqual(EXPECTED_SCHEMA_VERSION, version)
+
+    def test_m4_provision_owner_activation_and_suspension_are_isolated(self):
+        self._apply(migration_files())
+        self.conn.execute(
+            """
+            insert into courseplatform.students
+              (student_id, full_name, email, status, email_verified_at)
+            values
+              ('STU-M4-OP', 'Operador Global', 'operator-m4@example.test', 'ACTIVE', now()),
+              ('STU-M4-OWNER', 'Responsável M4', 'owner-m4@example.test', 'ACTIVE', now());
+            insert into courseplatform.platform_operators
+              (operator_id, student_id, operator_role, status)
+            values ('POP-M4', 'STU-M4-OP', 'GLOBAL_OWNER', 'ACTIVE');
+            """
+        )
+        token = "temporary-m4-integration-token"
+        self.conn.execute(
+            """
+            insert into courseplatform.platform_sessions
+              (session_token, operator_id, expires_at)
+            values (%s, 'POP-M4', now() + interval '1 hour')
+            """,
+            (hash_secret(token),),
+        )
+        self.conn.execute(
+            """
+            insert into courseplatform.organization_onboarding_requests
+              (request_id, idempotency_key, requested_slug, display_name,
+               contact_name, contact_email, status)
+            values ('ONB-M4', 'm4-test-key', 'm4-local', 'Instituição M4',
+                    'Contacto M4', 'contact-m4@example.test', 'READY_FOR_PROVISIONING')
+            """
+        )
+        self.conn.execute(
+            """
+            insert into courseplatform.platform_audit_log
+              (event_id, operator_id, action, entity_type, entity_id, details_json)
+            values ('PAU-M4', 'POP-M4', 'ONBOARDING_STATUS_CHANGED',
+                    'ONBOARDING_REQUEST', 'ONB-M4', %s::jsonb)
+            """,
+            (json.dumps({
+                "to": "READY_FOR_PROVISIONING",
+                "reviewChecklist": {key: True for key in platform.ONBOARDING_REVIEW_CHECKS},
+            }),),
+        )
+
+        def db_connection():
+            return psycopg.connect(TEST_DATABASE_URL, row_factory=dict_row)
+
+        request_stamp = iso(self.conn.execute(
+            "select updated_at from courseplatform.organization_onboarding_requests where request_id = 'ONB-M4'"
+        ).fetchone()[0])
+        with patch.object(platform, "connection", side_effect=db_connection):
+            barrier = Barrier(2)
+
+            def provision_concurrently(_attempt):
+                barrier.wait(timeout=10)
+                return platform.provision_organization(token, "ONB-M4", {
+                    "expectedUpdatedAt": request_stamp,
+                    "confirmation": "m4-local", "reason": "Aprovação institucional concluída.",
+                })
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(provision_concurrently, range(2)))
+            self.assertEqual([False, True], sorted(
+                result["data"]["replayed"] for result in results
+            ))
+            provisioned = next(result for result in results if not result["data"]["replayed"])
+            organization = provisioned["data"]["organization"]
+            organization_id = organization["organizationId"]
+            self.assertEqual("SUSPENDED", organization["status"])
+            listing = self.conn.execute(
+                "select public_listing_status from courseplatform.organizations where organization_id = %s",
+                (organization_id,),
+            ).fetchone()[0]
+            self.assertEqual("HIDDEN", listing)
+            replay = platform.provision_organization(token, "ONB-M4", {
+                "expectedUpdatedAt": request_stamp,
+                "confirmation": "m4-local", "reason": "Aprovação institucional concluída.",
+            })
+            self.assertTrue(replay["data"]["replayed"])
+
+            platform.assign_first_owner(token, organization_id, {
+                "email": "owner-m4@example.test", "expectedUpdatedAt": organization["updatedAt"],
+                "confirmation": "m4-local", "reason": "Responsável institucional verificado.",
+            })
+            initial_staff_access = self.conn.execute(
+                """
+                select count(*) from courseplatform.organization_memberships m
+                join courseplatform.admins a on a.admin_id = m.admin_id
+                where a.student_id = 'STU-M4-OWNER'
+                  and m.organization_id = 'ORG-LMTWEBNAIRS'
+                """
+            ).fetchone()[0]
+            self.assertEqual(0, initial_staff_access)
+            owner_stamp = iso(self.conn.execute(
+                "select updated_at from courseplatform.organizations where organization_id = %s",
+                (organization_id,),
+            ).fetchone()[0])
+            activated = platform.change_organization_status(token, organization_id, {
+                "status": "ACTIVE", "expectedUpdatedAt": owner_stamp,
+                "confirmation": "m4-local", "reason": "Responsável validado e ativação aprovada.",
+            })
+            self.assertEqual("ACTIVE", activated["data"]["organization"]["status"])
+            self.conn.execute(
+                """
+                insert into courseplatform.sessions
+                  (session_token, subject_id, expires_at, organization_id)
+                values ('SES-M4', 'STU-M4-OWNER', now() + interval '1 hour', %s)
+                """,
+                (organization_id,),
+            )
+            suspended = platform.change_organization_status(token, organization_id, {
+                "status": "SUSPENDED",
+                "expectedUpdatedAt": activated["data"]["organization"]["updatedAt"],
+                "confirmation": "m4-local", "reason": "Suspensão operacional aprovada.",
+            })
+            self.assertEqual("SUSPENDED", suspended["data"]["organization"]["status"])
+            reactivated = platform.change_organization_status(token, organization_id, {
+                "status": "ACTIVE",
+                "expectedUpdatedAt": suspended["data"]["organization"]["updatedAt"],
+                "confirmation": "m4-local", "reason": "Reativação operacional autorizada.",
+            })
+            self.assertEqual("ACTIVE", reactivated["data"]["organization"]["status"])
+            suspended_again = platform.change_organization_status(token, organization_id, {
+                "status": "SUSPENDED",
+                "expectedUpdatedAt": reactivated["data"]["organization"]["updatedAt"],
+                "confirmation": "m4-local", "reason": "Encerramento operacional aprovado.",
+            })
+            archived = platform.change_organization_status(token, organization_id, {
+                "status": "ARCHIVED",
+                "expectedUpdatedAt": suspended_again["data"]["organization"]["updatedAt"],
+                "confirmation": "m4-local", "reason": "Arquivo institucional autorizado.",
+            })
+            self.assertEqual("ARCHIVED", archived["data"]["organization"]["status"])
+            with self.assertRaises(ApiError) as terminal:
+                platform.change_organization_status(token, organization_id, {
+                    "status": "ACTIVE",
+                    "expectedUpdatedAt": archived["data"]["organization"]["updatedAt"],
+                    "confirmation": "m4-local", "reason": "Tentativa de reversão do arquivo.",
+                })
+            self.assertEqual("INVALID_ORGANIZATION_TRANSITION", terminal.exception.code)
+
+        session_active = self.conn.execute(
+            "select active from courseplatform.sessions where session_token = 'SES-M4'"
+        ).fetchone()[0]
+        self.assertFalse(session_active)
+        organization_count = self.conn.execute(
+            "select count(*) from courseplatform.organizations where slug = 'm4-local'"
+        ).fetchone()[0]
+        self.assertEqual(1, organization_count)
+        owner_still_exists = self.conn.execute(
+            "select count(*) from courseplatform.students where student_id = 'STU-M4-OWNER'"
+        ).fetchone()[0]
+        self.assertEqual(1, owner_still_exists)
 
     def test_multi_tenant_foundation_backfills_without_recreating_identities(self):
         self._apply(migration_files())

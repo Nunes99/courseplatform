@@ -13,6 +13,7 @@ from backend.courseplatform.domains import platform
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "supabase" / "migrations" / "20261012120000_add_platform_onboarding_foundation.sql"
+COMPLETION_MIGRATION = ROOT / "supabase" / "migrations" / "20261013090000_complete_m4_platform_management.sql"
 
 
 class M4MigrationContractTests(unittest.TestCase):
@@ -37,15 +38,27 @@ class M4MigrationContractTests(unittest.TestCase):
         self.assertIn("enable row level security", self.sql)
         self.assertIn("values ('application', 20261012120000, now())", self.sql)
 
+    def test_completion_migration_preserves_data_and_requires_explicit_provisioning(self):
+        sql = COMPLETION_MIGRATION.read_text(encoding="utf-8").lower()
+        self.assertIn("'provisioned'", sql)
+        self.assertIn("organization_onboarding_provisioned_consistency_check", sql)
+        self.assertIn("uq_onboarding_provisioned_organization", sql)
+        self.assertIn("default_membership_exempt boolean not null default false", sql)
+        self.assertIn("if new.default_membership_exempt then", sql)
+        self.assertNotIn("insert into courseplatform.organizations", sql)
+        self.assertIn("values ('application', 20261013090000, now())", sql)
+
 
 class M4DomainContractTests(unittest.TestCase):
-    def test_onboarding_transitions_stop_before_provisioning(self):
+    def test_review_transitions_cannot_provision_by_themselves(self):
         self.assertIn(
             "READY_FOR_PROVISIONING",
             platform.ONBOARDING_TRANSITIONS["UNDER_REVIEW"],
         )
         self.assertNotIn("ACTIVE", platform.ONBOARDING_STATUSES)
-        self.assertNotIn("PROVISIONED", platform.ONBOARDING_STATUSES)
+        self.assertIn("PROVISIONED", platform.ONBOARDING_STATUSES)
+        self.assertNotIn("PROVISIONED", platform.ONBOARDING_TRANSITIONS["READY_FOR_PROVISIONING"])
+        self.assertEqual(frozenset(), platform.ONBOARDING_TRANSITIONS["PROVISIONED"])
 
     def test_only_global_write_roles_can_review_requests(self):
         self.assertEqual(
@@ -203,7 +216,177 @@ class M4TypedRouteTests(unittest.TestCase):
         source = (ROOT / "public" / "platform.js").read_text(encoding="utf-8")
         self.assertIn("reviewChecklistLabels", source)
         self.assertIn("Não cria instituição, utilizadores, domínios ou convites.", source)
-        self.assertNotIn("provisionOrganization", source)
+        self.assertIn("openProvisionDialog", source)
+        self.assertIn("openOrganizationDialog", source)
+
+    def test_completion_actions_require_global_write_role_and_separate_steps(self):
+        provision = inspect.getsource(platform.provision_organization).lower()
+        owner = inspect.getsource(platform.assign_first_owner).lower()
+        status = inspect.getsource(platform.change_organization_status).lower()
+        for action in (provision, owner, status):
+            self.assertIn("platform_write_roles", action)
+            self.assertIn("for update", action)
+            self.assertIn("conn.commit()", action)
+        self.assertIn("'suspended'", provision)
+        self.assertIn("'hidden'", provision)
+        self.assertIn("email_verified_at", owner)
+        self.assertNotIn("insert into courseplatform.students", owner)
+        self.assertIn("update courseplatform.sessions", status)
+        self.assertIn("organization_owner_required", status)
+
+    def test_confirmation_and_concurrency_guards(self):
+        current = {
+            "slug": "instituicao-teste",
+            "updated_at": datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc),
+        }
+        payload = {
+            "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+            "confirmation": "instituicao-teste",
+            "reason": "Aprovação documental concluída.",
+        }
+        platform._require_current_version(current, payload)
+        self.assertEqual(payload["reason"], platform._require_confirmation(current, payload))
+        with self.assertRaises(ApiError) as stale:
+            platform._require_current_version(current, {**payload, "expectedUpdatedAt": ""})
+        self.assertEqual("PLATFORM_RECORD_CHANGED", stale.exception.code)
+        with self.assertRaises(ApiError) as wrong:
+            platform._require_confirmation(current, {**payload, "confirmation": "outra"})
+        self.assertEqual("PLATFORM_CONFIRMATION_REQUIRED", wrong.exception.code)
+
+
+class _FakeResult:
+    def __init__(self, row):
+        self.row = row
+
+    def fetchone(self):
+        return self.row
+
+
+class _FakeConnection:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.queries = []
+        self.commits = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def execute(self, query, params=()):
+        self.queries.append((query.lower(), params))
+        return _FakeResult(self.responses.pop(0))
+
+    def commit(self):
+        self.commits += 1
+
+
+class M4ManagementGuardTests(unittest.TestCase):
+    client = TestClient(app)
+
+    @staticmethod
+    def _context():
+        return ({}, {"operator_id": "POP-1", "operator_role": "GLOBAL_OWNER"})
+
+    def test_completion_actions_wait_for_migration(self):
+        conn = _FakeConnection([{"version": 20261012120000}])
+        with self.assertRaises(ApiError) as pending:
+            platform._require_m4_schema(conn)
+        self.assertEqual("DATABASE_MIGRATION_REQUIRED", pending.exception.code)
+        current = _FakeConnection([{"version": 20261013090000}])
+        platform._require_m4_schema(current)
+
+    def test_provision_is_suspended_hidden_and_separate_from_activation(self):
+        stamp = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+        request = {
+            "request_id": "ONB-1", "status": "READY_FOR_PROVISIONING",
+            "requested_slug": "instituicao-teste", "display_name": "Instituição Teste",
+            "legal_name": "Instituição Teste", "plan_code": "STANDARD", "updated_at": stamp,
+        }
+        review = {"details_json": {
+            "to": "READY_FOR_PROVISIONING",
+            "reviewChecklist": {key: True for key in platform.ONBOARDING_REVIEW_CHECKS},
+        }}
+        organization = {
+            "organization_id": "ORG-1", "slug": "instituicao-teste",
+            "status": "SUSPENDED", "public_listing_status": "HIDDEN",
+        }
+        conn = _FakeConnection([request, review, organization, None])
+        payload = {
+            "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+            "confirmation": "instituicao-teste", "reason": "Aprovação documental concluída.",
+        }
+        with patch.object(platform, "connection", return_value=conn), \
+             patch.object(platform, "_platform_context_with_conn", return_value=self._context()), \
+             patch.object(platform, "_require_m4_schema"), \
+             patch.object(platform, "_platform_audit") as audit:
+            result = platform.provision_organization("token", "ONB-1", payload)
+        self.assertEqual("ORG-1", result["data"]["organization"]["organizationId"])
+        self.assertFalse(result["data"]["replayed"])
+        self.assertEqual(1, conn.commits)
+        self.assertIn("'suspended'", conn.queries[2][0])
+        self.assertIn("'hidden'", conn.queries[2][0])
+        self.assertIn("status = 'provisioned'", conn.queries[3][0])
+        audit.assert_called_once()
+
+    def test_first_owner_rejects_unverified_identity(self):
+        stamp = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+        conn = _FakeConnection([
+            {"organization_id": "ORG-1", "slug": "instituicao-teste", "status": "SUSPENDED", "updated_at": stamp},
+            None,
+            {"student_id": "STU-1", "status": "ACTIVE", "email_verified_at": None},
+        ])
+        payload = {"email": "owner@example.test", "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+                   "confirmation": "instituicao-teste", "reason": "Responsável institucional verificado."}
+        with patch.object(platform, "connection", return_value=conn), \
+             patch.object(platform, "_platform_context_with_conn", return_value=self._context()), \
+             patch.object(platform, "_require_m4_schema"):
+            with self.assertRaises(ApiError) as rejected:
+                platform.assign_first_owner("token", "ORG-1", payload)
+        self.assertEqual("VERIFIED_OWNER_REQUIRED", rejected.exception.code)
+        self.assertEqual(0, conn.commits)
+
+    def test_first_owner_profile_does_not_inherit_initial_institution_access(self):
+        stamp = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+        conn = _FakeConnection([
+            {"organization_id": "ORG-1", "slug": "instituicao-teste", "status": "SUSPENDED", "updated_at": stamp},
+            None,
+            {"student_id": "STU-1", "full_name": "Responsável", "email": "owner@example.test",
+             "status": "ACTIVE", "email_verified_at": stamp},
+            None,
+            {"admin_id": "ADM-1", "student_id": "STU-1", "role": "OWNER", "status": "ACTIVE"},
+            None, None, None,
+        ])
+        payload = {"email": "owner@example.test", "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+                   "confirmation": "instituicao-teste", "reason": "Responsável institucional verificado."}
+        with patch.object(platform, "connection", return_value=conn), \
+             patch.object(platform, "_platform_context_with_conn", return_value=self._context()), \
+             patch.object(platform, "_require_m4_schema"), \
+             patch.object(platform, "_platform_audit") as audit:
+            result = platform.assign_first_owner("token", "ORG-1", payload)
+        self.assertTrue(result["data"]["ownerAssigned"])
+        self.assertEqual(1, conn.commits)
+        self.assertIn("default_membership_exempt", conn.queries[4][0])
+        self.assertIn("'owner', 'active', true", conn.queries[4][0])
+        self.assertEqual("ORG-1", conn.queries[6][1][1])
+        audit.assert_called_once()
+
+    def test_activation_requires_existing_verified_owner(self):
+        stamp = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
+        conn = _FakeConnection([
+            {"organization_id": "ORG-1", "slug": "instituicao-teste", "status": "SUSPENDED", "updated_at": stamp},
+            None,
+        ])
+        payload = {"status": "ACTIVE", "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+                   "confirmation": "instituicao-teste", "reason": "Responsável institucional verificado."}
+        with patch.object(platform, "connection", return_value=conn), \
+             patch.object(platform, "_platform_context_with_conn", return_value=self._context()), \
+             patch.object(platform, "_require_m4_schema"):
+            with self.assertRaises(ApiError) as rejected:
+                platform.change_organization_status("token", "ORG-1", payload)
+        self.assertEqual("ORGANIZATION_OWNER_REQUIRED", rejected.exception.code)
+        self.assertEqual(0, conn.commits)
 
     def test_idempotency_conflict_and_rate_limit_are_explicit_contracts(self):
         source = inspect.getsource(platform.submit_onboarding_request)
@@ -216,6 +399,29 @@ class M4TypedRouteTests(unittest.TestCase):
         self.assertEqual(200, response.status_code)
         self.assertIn("Administração global", response.text)
         self.assertIn("platform.js", response.text)
+
+    def test_completion_routes_are_typed_and_independent(self):
+        paths = self.client.get("/openapi.json").json()["paths"]
+        self.assertIn("/api/v1/platform/onboarding-requests/{request_id}/provision", paths)
+        self.assertIn("/api/v1/platform/organizations/{organization_id}/first-owner", paths)
+        self.assertIn("/api/v1/platform/organizations/{organization_id}/status", paths)
+        payload = {
+            "expectedUpdatedAt": "2026-10-12T12:00:00+00:00",
+            "confirmation": "instituicao-teste",
+            "reason": "Aprovação documental concluída.",
+        }
+        with patch.object(platform, "provision_organization", return_value={"success": True, "data": {"replayed": False}}) as action:
+            response = self.client.post(
+                "/api/v1/platform/onboarding-requests/ONB-1/provision",
+                headers={"X-Platform-Token": "token"}, json=payload,
+            )
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("ONB-1", action.call_args.args[1])
+        invalid = self.client.post(
+            "/api/v1/platform/onboarding-requests/ONB-1/provision",
+            headers={"X-Platform-Token": "token"}, json={**payload, "unexpected": True},
+        )
+        self.assertEqual(422, invalid.status_code)
 
 
 if __name__ == "__main__":

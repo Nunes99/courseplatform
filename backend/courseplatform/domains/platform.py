@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ..contracts import ApiError, database_api_error, iso, success
-from ..db import connection
+from ..db import EXPECTED_SCHEMA_VERSION, connection
 from ..security import generate_id, generate_token, hash_secret, session_expiry
 
 
@@ -17,6 +17,7 @@ ONBOARDING_STATUSES = frozenset(
         "UNDER_REVIEW",
         "NEEDS_INFORMATION",
         "READY_FOR_PROVISIONING",
+        "PROVISIONED",
         "REJECTED",
         "CANCELLED",
     }
@@ -28,6 +29,7 @@ ONBOARDING_TRANSITIONS = {
     ),
     "NEEDS_INFORMATION": frozenset({"UNDER_REVIEW", "CANCELLED"}),
     "READY_FOR_PROVISIONING": frozenset({"UNDER_REVIEW", "CANCELLED"}),
+    "PROVISIONED": frozenset(),
     "REJECTED": frozenset(),
     "CANCELLED": frozenset(),
 }
@@ -98,6 +100,7 @@ def _serialize_organization(row: dict[str, Any]) -> dict[str, Any]:
         "settings": settings if isinstance(settings, dict) else {},
         "memberCount": int(row.get("member_count") or 0),
         "courseCount": int(row.get("course_count") or 0),
+        "ownerCount": int(row.get("owner_count") or 0),
         "createdAt": iso(row.get("created_at")),
         "updatedAt": iso(row.get("updated_at")),
     }
@@ -125,6 +128,7 @@ def _serialize_onboarding(row: dict[str, Any]) -> dict[str, Any]:
         "branding": row.get("branding_json") or {},
         "domains": row.get("domains_json") or [],
         "status": row.get("status") or "",
+        "provisionedOrganizationId": row.get("provisioned_organization_id") or "",
         "applicantNotes": row.get("applicant_notes") or "",
         "reviewNotes": row.get("review_notes") or "",
         "reviewChecklist": {
@@ -182,6 +186,35 @@ def _validate_onboarding_review(
                 "Confirme o identificador institucional para preparar o provisionamento.",
             )
     return target_status, checklist
+
+
+def _require_current_version(current: dict[str, Any], payload: dict[str, Any]) -> None:
+    if str(payload.get("expectedUpdatedAt") or "").strip() != iso(current.get("updated_at")):
+        raise ApiError(
+            "PLATFORM_RECORD_CHANGED",
+            "O registo foi atualizado. Recarregue os dados antes de continuar.",
+        )
+
+
+def _require_confirmation(current: dict[str, Any], payload: dict[str, Any]) -> str:
+    slug = str(current.get("requested_slug") or current.get("slug") or "").lower()
+    if str(payload.get("confirmation") or "").strip().lower() != slug:
+        raise ApiError("PLATFORM_CONFIRMATION_REQUIRED", "Confirme o identificador institucional.")
+    reason = str(payload.get("reason") or "").strip()
+    if len(reason) < 10:
+        raise ApiError("PLATFORM_REASON_REQUIRED", "Registe um motivo com pelo menos 10 caracteres.")
+    return reason
+
+
+def _require_m4_schema(conn) -> None:
+    row = conn.execute(
+        "select version from courseplatform.schema_versions where component = 'application'"
+    ).fetchone()
+    if not row or int(row.get("version") or 0) < EXPECTED_SCHEMA_VERSION:
+        raise ApiError(
+            "DATABASE_MIGRATION_REQUIRED",
+            "A conclusão da M4 ainda não foi aplicada neste ambiente.",
+        )
 
 
 def _platform_context_with_conn(
@@ -429,11 +462,20 @@ def platform_dashboard(token: str) -> dict[str, Any]:
     try:
         with connection() as conn:
             session, operator = _platform_context_with_conn(conn, token)
+            schema_row = conn.execute(
+                "select version from courseplatform.schema_versions where component = 'application'"
+            ).fetchone()
+            provisioning_enabled = bool(
+                schema_row and int(schema_row.get("version") or 0) >= EXPECTED_SCHEMA_VERSION
+            )
             organization_rows = conn.execute(
                 """
                 select o.*,
                        (select count(*) from courseplatform.organization_memberships m
                         where m.organization_id = o.organization_id and m.status = 'ACTIVE') as member_count,
+                       (select count(*) from courseplatform.organization_memberships m
+                        where m.organization_id = o.organization_id and m.status = 'ACTIVE'
+                          and m.membership_role = 'OWNER') as owner_count,
                        (select count(*) from courseplatform.courses c
                         where c.organization_id = o.organization_id and c.status <> 'DELETED') as course_count
                 from courseplatform.organizations o
@@ -478,7 +520,7 @@ def platform_dashboard(token: str) -> dict[str, Any]:
             "summary": summary,
             "organizations": [_serialize_organization(row) for row in organization_rows],
             "onboardingRequests": [_serialize_onboarding(row) for row in request_rows],
-            "provisioningEnabled": False,
+            "provisioningEnabled": provisioning_enabled,
         }
     )
 
@@ -497,6 +539,8 @@ def update_onboarding_request(token: str, request_id: str, payload: dict[str, An
             ).fetchone()
             if not current:
                 raise ApiError("ONBOARDING_REQUEST_NOT_FOUND", "Pedido de onboarding não encontrado.")
+            if current["status"] in {"PROVISIONED", "REJECTED", "CANCELLED"}:
+                raise ApiError("ONBOARDING_TERMINAL", "Este pedido está concluído e não pode ser alterado.")
             target_status, review_checklist = _validate_onboarding_review(current, payload)
             updated = conn.execute(
                 """
@@ -537,3 +581,250 @@ def update_onboarding_request(token: str, request_id: str, payload: dict[str, An
     except Exception as error:
         raise database_api_error(error) from error
     return success({"request": _serialize_onboarding(updated), "provisioningEnabled": False})
+
+
+def provision_organization(token: str, request_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Create one private, suspended tenant from an explicitly approved request."""
+    try:
+        with connection() as conn:
+            _session, operator = _platform_context_with_conn(conn, token, PLATFORM_WRITE_ROLES)
+            _require_m4_schema(conn)
+            current = conn.execute(
+                """
+                select * from courseplatform.organization_onboarding_requests
+                where request_id = %s for update
+                """,
+                (request_id,),
+            ).fetchone()
+            if not current:
+                raise ApiError("ONBOARDING_REQUEST_NOT_FOUND", "Pedido de onboarding não encontrado.")
+            if current["status"] == "PROVISIONED" and current.get("provisioned_organization_id"):
+                organization = conn.execute(
+                    "select * from courseplatform.organizations where organization_id = %s",
+                    (current["provisioned_organization_id"],),
+                ).fetchone()
+                conn.commit()
+                return success({"organization": _serialize_organization(organization), "replayed": True})
+            if current["status"] != "READY_FOR_PROVISIONING":
+                raise ApiError("ONBOARDING_NOT_READY", "O pedido ainda não está pronto para provisionamento.")
+            _require_current_version(current, payload)
+            reason = _require_confirmation(current, payload)
+            review = conn.execute(
+                """
+                select details_json from courseplatform.platform_audit_log
+                where entity_type = 'ONBOARDING_REQUEST' and entity_id = %s
+                  and action = 'ONBOARDING_STATUS_CHANGED'
+                order by created_at desc, event_id desc limit 1
+                """,
+                (request_id,),
+            ).fetchone()
+            details = (review or {}).get("details_json") or {}
+            checks = details.get("reviewChecklist") or {}
+            if details.get("to") != "READY_FOR_PROVISIONING" or not all(
+                checks.get(key) is True for key in ONBOARDING_REVIEW_CHECKS
+            ):
+                raise ApiError("ONBOARDING_CHECKLIST_INCOMPLETE", "A revisão de prontidão não está completa.")
+            slug = current["requested_slug"]
+            organization = conn.execute(
+                """
+                insert into courseplatform.organizations
+                  (organization_id, slug, display_name, legal_name, status,
+                   settings_json, public_listing_status, public_profile_json,
+                   created_at, updated_at)
+                values (%s, %s, %s, %s, 'SUSPENDED', %s::jsonb, 'HIDDEN', '{}'::jsonb,
+                        now(), now())
+                returning *
+                """,
+                (
+                    generate_id("ORG"), slug, current["display_name"],
+                    current.get("legal_name"),
+                    json.dumps({"planCode": current.get("plan_code") or "STANDARD",
+                                "features": {}, "onboardingRequestId": request_id}),
+                ),
+            ).fetchone()
+            conn.execute(
+                """
+                update courseplatform.organization_onboarding_requests
+                set status = 'PROVISIONED', provisioned_organization_id = %s,
+                    updated_at = now()
+                where request_id = %s
+                """,
+                (organization["organization_id"], request_id),
+            )
+            _platform_audit(conn, operator["operator_id"], "ORGANIZATION_PROVISIONED",
+                            "ORGANIZATION", organization["organization_id"],
+                            {"requestId": request_id, "reason": reason,
+                             "initialStatus": "SUSPENDED", "publicListing": "HIDDEN"})
+            conn.commit()
+    except ApiError:
+        raise
+    except Exception as error:
+        if getattr(error, "sqlstate", "") == "23505":
+            raise ApiError("ORGANIZATION_SLUG_UNAVAILABLE", "O identificador institucional já existe.") from None
+        raise database_api_error(error) from error
+    return success({"organization": _serialize_organization(organization), "replayed": False})
+
+
+def assign_first_owner(token: str, organization_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """Associate a verified identity; do not create an account or send an invite."""
+    email = _normalize_email(payload.get("email"))
+    if not email:
+        raise ApiError("OWNER_EMAIL_REQUIRED", "Indique o email da conta verificada.")
+    try:
+        with connection() as conn:
+            _session, operator = _platform_context_with_conn(conn, token, PLATFORM_WRITE_ROLES)
+            _require_m4_schema(conn)
+            organization = conn.execute(
+                "select * from courseplatform.organizations where organization_id = %s for update",
+                (organization_id,),
+            ).fetchone()
+            if not organization:
+                raise ApiError("ORGANIZATION_NOT_FOUND", "Instituição não encontrada.")
+            if organization["status"] != "SUSPENDED":
+                raise ApiError("ORGANIZATION_NOT_SUSPENDED", "Associe o primeiro responsável antes da ativação.")
+            _require_current_version(organization, payload)
+            reason = _require_confirmation(organization, payload)
+            existing_owner = conn.execute(
+                """
+                select membership_id from courseplatform.organization_memberships
+                where organization_id = %s and membership_role = 'OWNER' and status = 'ACTIVE'
+                limit 1
+                """,
+                (organization_id,),
+            ).fetchone()
+            if existing_owner:
+                raise ApiError("ORGANIZATION_OWNER_EXISTS", "A instituição já tem um responsável ativo.")
+            identity = conn.execute(
+                """
+                select student_id, full_name, email, status, email_verified_at
+                from courseplatform.students where lower(email) = %s for update
+                """,
+                (email,),
+            ).fetchone()
+            if not identity or identity["status"] != "ACTIVE" or not identity.get("email_verified_at"):
+                raise ApiError("VERIFIED_OWNER_REQUIRED", "É necessária uma conta ativa com email verificado.")
+            admin = conn.execute(
+                """
+                select * from courseplatform.admins
+                where student_id = %s or lower(email) = %s for update
+                """,
+                (identity["student_id"], email),
+            ).fetchone()
+            if admin and (admin.get("student_id") != identity["student_id"]
+                          or admin.get("role") != "OWNER" or admin.get("status") != "ACTIVE"):
+                raise ApiError("OWNER_IDENTITY_CONFLICT", "A conta já tem um perfil de staff incompatível.")
+            if not admin:
+                admin = conn.execute(
+                    """
+                    insert into courseplatform.admins
+                      (admin_id, student_id, full_name, email, password_hash,
+                       role, status, default_membership_exempt, created_at, updated_at)
+                    values (%s, %s, %s, %s, null, 'OWNER', 'ACTIVE', true, now(), now())
+                    returning *
+                    """,
+                    (generate_id("ADM"), identity["student_id"],
+                     identity["full_name"], identity["email"]),
+                ).fetchone()
+            conflicting_membership = conn.execute(
+                """
+                select membership_id from courseplatform.organization_memberships
+                where organization_id = %s and admin_id = %s limit 1
+                """,
+                (organization_id, admin["admin_id"]),
+            ).fetchone()
+            if conflicting_membership:
+                raise ApiError("OWNER_MEMBERSHIP_EXISTS", "Esta conta já está ligada à instituição.")
+            conn.execute(
+                """
+                insert into courseplatform.organization_memberships
+                  (membership_id, organization_id, admin_id, membership_role, status,
+                   created_at, updated_at)
+                values (%s, %s, %s, 'OWNER', 'ACTIVE', now(), now())
+                """,
+                (generate_id("MEM"), organization_id, admin["admin_id"]),
+            )
+            conn.execute(
+                "update courseplatform.organizations set updated_at = now() where organization_id = %s",
+                (organization_id,),
+            )
+            _platform_audit(conn, operator["operator_id"], "FIRST_OWNER_ASSIGNED",
+                            "ORGANIZATION", organization_id,
+                            {"adminId": admin["admin_id"], "reason": reason})
+            conn.commit()
+    except ApiError:
+        raise
+    except Exception as error:
+        if getattr(error, "sqlstate", "") == "23505":
+            raise ApiError("OWNER_IDENTITY_CONFLICT", "Esta conta já possui uma associação incompatível.") from None
+        raise database_api_error(error) from error
+    return success({"organizationId": organization_id, "ownerAssigned": True})
+
+
+def change_organization_status(token: str, organization_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+    target_status = str(payload.get("status") or "").strip().upper()
+    if target_status not in {"ACTIVE", "SUSPENDED", "ARCHIVED"}:
+        raise ApiError("INVALID_ORGANIZATION_STATUS", "Estado institucional inválido.")
+    try:
+        with connection() as conn:
+            _session, operator = _platform_context_with_conn(conn, token, PLATFORM_WRITE_ROLES)
+            _require_m4_schema(conn)
+            current = conn.execute(
+                "select * from courseplatform.organizations where organization_id = %s for update",
+                (organization_id,),
+            ).fetchone()
+            if not current:
+                raise ApiError("ORGANIZATION_NOT_FOUND", "Instituição não encontrada.")
+            _require_current_version(current, payload)
+            reason = _require_confirmation(current, payload)
+            if target_status == current["status"]:
+                conn.commit()
+                return success({"organization": _serialize_organization(current), "unchanged": True})
+            allowed = {"ACTIVE": {"SUSPENDED"}, "SUSPENDED": {"ACTIVE", "ARCHIVED"}, "ARCHIVED": set()}
+            if target_status not in allowed[current["status"]]:
+                raise ApiError("INVALID_ORGANIZATION_TRANSITION", "Esta mudança de estado não é permitida.")
+            if organization_id == "ORG-LMTWEBNAIRS" and target_status == "ARCHIVED":
+                raise ApiError("ORGANIZATION_ARCHIVE_PROTECTED", "A instituição inicial não pode ser arquivada nesta fase.")
+            if target_status == "ACTIVE" or (organization_id == "ORG-LMTWEBNAIRS" and target_status == "SUSPENDED"):
+                owner = conn.execute(
+                    """
+                    select 1 from courseplatform.organization_memberships m
+                    join courseplatform.admins a on a.admin_id = m.admin_id
+                    join courseplatform.students s on s.student_id = a.student_id
+                    where m.organization_id = %s and m.membership_role = 'OWNER'
+                      and m.status = 'ACTIVE' and a.status = 'ACTIVE'
+                      and a.role = 'OWNER' and s.status = 'ACTIVE'
+                      and s.email_verified_at is not null
+                    limit 1
+                    """,
+                    (organization_id,),
+                ).fetchone()
+                if not owner:
+                    raise ApiError("ORGANIZATION_OWNER_REQUIRED", "Associe uma conta OWNER verificada antes de ativar.")
+            updated = conn.execute(
+                """
+                update courseplatform.organizations
+                set status = %s, updated_at = now(),
+                    public_listing_status = case when %s = 'ACTIVE'
+                      then public_listing_status else 'HIDDEN' end
+                where organization_id = %s returning *
+                """,
+                (target_status, target_status, organization_id),
+            ).fetchone()
+            if target_status != "ACTIVE":
+                conn.execute(
+                    """
+                    update courseplatform.sessions
+                    set active = false, revoked_at = coalesce(revoked_at, now())
+                    where organization_id = %s and active = true
+                    """,
+                    (organization_id,),
+                )
+            _platform_audit(conn, operator["operator_id"], "ORGANIZATION_STATUS_CHANGED",
+                            "ORGANIZATION", organization_id,
+                            {"from": current["status"], "to": target_status, "reason": reason})
+            conn.commit()
+    except ApiError:
+        raise
+    except Exception as error:
+        raise database_api_error(error) from error
+    return success({"organization": _serialize_organization(updated), "unchanged": False})

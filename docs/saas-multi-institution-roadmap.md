@@ -244,7 +244,7 @@ Testes de saída:
 
 ### M2 — Isolamento de consultas e mutações
 
-Estado: **em curso**. As leituras privadas do estudante para cursos, dashboard,
+Estado: **concluída com risco residual de testes PostgreSQL**. As leituras privadas do estudante para cursos, dashboard,
 aulas e media estão isoladas. As mutações de aprendizagem e avaliações também
 validam a organização ativa para tentativas, respostas, ficheiros, submissão,
 revisão, reenvio, exceções, acesso às aulas e progresso. Matrículas, versões,
@@ -480,7 +480,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M1 Contexto na autenticação | Concluída e validada |
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
-| M4 Administração global | Fundação aplicada e login global validado; revisão auditável de onboarding implementada; provisionamento e convite do primeiro OWNER continuam bloqueados por autorização separada |
+| M4 Administração global | Fundação aplicada e login global validado; provisionamento concorrente, primeiro OWNER verificado, suspensão, reativação e arquivo aprovados em PostgreSQL 17 descartável; backup sintético restaurado e verificado numa segunda base local; pré-verificação de produção apenas de leitura concluída; migração de conclusão não aplicada em produção; backup real, configuração comercial, exportação integral e segundo tenant permanecem pendentes |
 | M5 Publicação editorial | Não iniciada |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
@@ -489,8 +489,10 @@ Antes de M4–M7 precisam de decisão explícita:
 
 ## Próxima ação autorizável
 
-Validar visualmente o fluxo detalhado de revisão em `/platform` e, numa ação
-posterior e explicitamente autorizada, preparar o contrato transacional de
-provisionamento. A criação da segunda organização e o convite do primeiro
-`OWNER` permanecem operações independentes; nenhum pedido pronto é provisionado
-automaticamente.
+Definir os requisitos de exportação e retenção; quando houver cópia recuperável,
+ensaiar o restauro de um backup real autorizado em ambiente isolado.
+Para o rollout, identificar o projeto de deploy correto e publicar primeiro o
+backend M4 compatível com as versões antiga e nova do esquema; só então aplicar
+a migração versionada em produção e verificar o readiness. A criação da
+segunda organização e a associação do primeiro `OWNER` são ações posteriores
+e independentes; nenhum pedido pronto é provisionado automaticamente.
