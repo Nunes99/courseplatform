@@ -50,13 +50,15 @@
 - [ ] `/explorar`, instituição e curso funcionam em desktop/mobile e teclado.
 - [ ] Nenhum dado privado aparece nos DTOs ou no HTML.
 
-## 5. SEO e retirada
+## 5. SEO e retirada — concluída localmente, ativação pendente
 
 **Descrição:** Criar metadados canónicos, Open Graph, sitemap e robots a partir de publicações visíveis.
 
 **Critérios:** retirada remove URLs do sitemap e resultados; páginas inexistentes não são indexáveis; cache é coerente.
 **Verificação:** testes HTTP de publicação/retirada e inspeção de HTML/sitemap.
 **Dependências:** 4. **Ficheiros prováveis:** `backend/courseplatform/app.py`, módulo de renderização pública, testes HTTP.
+
+**Resultado:** renderização inicial de conteúdo público, canonical, Open Graph, dados estruturados, sitemap revalidado e robots; retirada responde 404 e sai do sitemap. 516 testes Python aprovados. A indexação só é ativada após definir `PUBLIC_CATALOG_ORIGIN` como origem HTTPS canónica; sem ela as páginas ficam `noindex` e o sitemap retorna 503.
 
 ## 6. Consentimento de analytics
 

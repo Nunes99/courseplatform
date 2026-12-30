@@ -52,6 +52,8 @@ async function loadCourse() {
     state.hidden = true;
     content.hidden = false;
   } catch {
+    content.hidden = true;
+    state.hidden = false;
     state.textContent = 'Este curso não está disponível no catálogo público. Pode procurar outros cursos publicados.';
   }
 }

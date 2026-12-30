@@ -36,6 +36,7 @@ from .observability import (
     normalized_request_id,
     request_id_context,
 )
+from .public_pages import router as public_pages_router
 from .api.router import router as typed_api_router
 from .storage import safe_download_name
 
@@ -346,6 +347,7 @@ app.add_api_route(
 )
 
 app.include_router(typed_api_router)
+app.include_router(public_pages_router)
 
 
 def static_file_response(raw_path: str):
