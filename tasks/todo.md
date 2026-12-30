@@ -47,8 +47,8 @@
 
 ## Checkpoint B
 
-- [ ] `/explorar`, instituição e curso funcionam em desktop/mobile e teclado.
-- [ ] Nenhum dado privado aparece nos DTOs ou no HTML.
+- [x] `/explorar`, instituição e curso funcionam em desktop/mobile e teclado; QA inclui zoom de 200%.
+- [x] Nenhum dado privado aparece nos DTOs ou no HTML dos testes de publicação.
 
 ## 5. SEO e retirada — concluída localmente, ativação pendente
 

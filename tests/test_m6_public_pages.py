@@ -54,7 +54,8 @@ class PublicPageTests(unittest.TestCase):
     def test_published_course_is_readable_without_javascript_and_escaped(self):
         entry = {"data": {"entry": {"title": "Curso <Seguro>",
                   "summary": "Resumo público", "description": "Descrição visível",
-                  "audience": "Profissionais", "organizationName": "Escola <Teste>"}}}
+                  "audience": "Profissionais", "organizationName": "Escola <Teste>",
+                  "privateEmail": "segredo@example.test"}}}
         with patch.dict("os.environ", {"PUBLIC_CATALOG_ORIGIN": "https://catalogo.example.test"}), \
              patch.object(public_pages.editorial, "get_public_entry", return_value=entry):
             response = self.client.get("/instituicoes/escola-teste/cursos/curso-a")
@@ -65,6 +66,7 @@ class PublicPageTests(unittest.TestCase):
         self.assertIn('"@type":"Course"', response.text)
         self.assertIn('rel="canonical" href="https://catalogo.example.test/instituicoes/escola-teste/cursos/curso-a"', response.text)
         self.assertNotIn("<h1 id=\"courseTitle\">Curso <Seguro>", response.text)
+        self.assertNotIn("segredo@example.test", response.text)
 
     def test_sitemap_tracks_only_current_publications(self):
         published = {"data": {"entries": [

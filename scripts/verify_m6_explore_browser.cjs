@@ -55,11 +55,20 @@ async function main() {
       });
       await page.goto(`${base}/explorar`);
       await page.getByRole('heading', { name: 'Encontre a sua próxima formação' }).waitFor();
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()),
+        'Saltar para o conteúdo');
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       assert.equal(await page.getByText('1 curso nesta página').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Página seguinte' }).count(), 1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Scroll horizontal a ${width}px`);
+      if (width === 1440) {
+        await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+          'Scroll horizontal com zoom a 200%');
+        await page.evaluate(() => { document.documentElement.style.zoom = ''; });
+      }
       await page.getByLabel('Curso ou instituição').fill('sem-resultados');
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByText('Não há cursos publicados para esta pesquisa.').waitFor();
@@ -68,18 +77,34 @@ async function main() {
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByRole('button', { name: 'Tentar novamente' }).waitFor();
       await page.goto(`${base}/instituicoes/instituicao-a`);
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()),
+        'Saltar para o conteúdo');
       await page.getByRole('heading', { name: 'Instituição A' }).waitFor();
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       assert.equal(await page.getByText('Formação técnica', { exact: true }).count(), 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
         `Scroll horizontal no perfil a ${width}px`);
+      if (width === 1440) {
+        await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+          'Scroll horizontal no perfil com zoom a 200%');
+      }
       await page.goto(`${base}/instituicoes/instituicao-a/cursos/curso-a`);
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()),
+        'Saltar para o conteúdo');
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       assert.equal(await page.getByText('segredo@example.test').count(), 0);
       const loginHref = await page.getByRole('link', { name: 'Entrar na plataforma' }).getAttribute('href');
       assert.equal(new URL(loginHref, base).searchParams.get('returnTo'), '/instituicoes/instituicao-a/cursos/curso-a');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
         `Scroll horizontal no curso a ${width}px`);
+      if (width === 1440) {
+        await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+          'Scroll horizontal no curso com zoom a 200%');
+      }
       assert.deepEqual(errors, []);
       await page.close();
     }
