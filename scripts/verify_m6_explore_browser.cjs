@@ -62,6 +62,8 @@ async function main() {
       assert.equal(await page.getByText('1 curso nesta página').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Página seguinte' }).count(), 1);
       assert.ok((await page.getByRole('button', { name: 'Aplicar filtros' }).boundingBox()).height >= 44);
+      assert.equal(await page.evaluate(() => document.querySelector('#search').form?.id), 'exploreForm');
+      assert.ok((await page.getByRole('button', { name: 'Pesquisar' }).boundingBox()).height >= 44);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Scroll horizontal a ${width}px`);
       await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
@@ -75,6 +77,10 @@ async function main() {
           'Scroll horizontal com zoom a 200%');
         await page.evaluate(() => { document.documentElement.style.zoom = ''; });
       }
+      await page.getByLabel('Curso ou instituição').fill('operações');
+      await page.getByRole('button', { name: 'Pesquisar' }).click();
+      assert.equal(new URL(page.url()).searchParams.get('q'), 'operações');
+      await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       await page.getByLabel('Curso ou instituição').fill('sem-resultados');
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByText('Não há cursos publicados para esta pesquisa.').waitFor();

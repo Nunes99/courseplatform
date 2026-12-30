@@ -34,7 +34,14 @@
         <p class="eyebrow">Catálogo público</p>
         <h1 id="explore-title">Encontre a sua próxima <span>formação</span></h1>
         <p>Consulte cursos publicados pelas instituições. Pesquise e compare as informações disponíveis antes de escolher.</p>
-        <a class="explore-intro-link" href="#resultados">Explorar cursos <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a>
+        <div class="explore-hero-search">
+          <label for="search">Curso ou instituição</label>
+          <div class="explore-hero-search-field">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="search" name="q" type="search" form="exploreForm" maxlength="100" placeholder="Procure um curso ou instituição">
+            <button type="submit" form="exploreForm">Pesquisar</button>
+          </div>
+        </div>
       </div>
       <div class="explore-intro-guide" aria-label="Como usar o catálogo">
         <p class="explore-guide-label">Uma escolha informada</p>
@@ -48,10 +55,8 @@
     <div class="explore-layout">
       <aside class="explore-filters" aria-labelledby="filters-title">
         <p class="eyebrow">Refinar pesquisa</p>
-        <h2 id="filters-title">Pesquisa e filtros</h2>
+        <h2 id="filters-title">Filtros</h2>
         <form id="exploreForm" action="/explorar" method="get">
-          <label for="search">Curso ou instituição</label>
-          <input id="search" name="q" type="search" maxlength="100" placeholder="Pesquisar no catálogo">
           <label for="language">Idioma</label>
           <select id="language" name="language">
             <option value="">Todos os idiomas</option>
