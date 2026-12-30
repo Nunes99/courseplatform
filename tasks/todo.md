@@ -70,7 +70,7 @@
 
 **Decisão:** lançar a M6 sem analytics. Não adicionar scripts, eventos ou interface de consentimento fictícia nesta versão. Retomar a medição apenas após escolher fornecedor, política e texto de consentimento; verificar antes da publicação que não há rastreio M6.
 
-## 7. Gate de lançamento
+## 7. Gate de lançamento — concluído sem analytics
 
 **Descrição:** Validar e publicar M6 sem trocar `/`.
 
@@ -78,7 +78,9 @@
 **Verificação:** suite Python, sincronização frontend, QA de navegador e smoke em produção após deploy.
 **Dependências:** 1–5; a tarefa 6 foi adiada. **Ficheiros prováveis:** testes e documentação M6.
 
-**Gate local:** 516 testes Python aprovados (10 ignorados sem base de teste); QA de catálogo, instituição e curso a 320/768/1440 px, zoom 200% e teclado aprovado; painel do estudante aprovado; `public/` e `backend/courseplatform/static/` sincronizados. Não foi encontrado rastreio M6 no frontend. **Gate Vercel:** o projeto `courseplatform` foi identificado na conta pessoal ligada a `Nunes99/courseplatform`; `lmtwebnairs.vercel.app` é o domínio principal verificado e Web Analytics está desativado. A rota `/explorar` chega ao backend atual, mas responde 404 antes da publicação M6. Faltam deploy de pré-visualização, smoke, configuração de `PUBLIC_CATALOG_ORIGIN` e deploy/smoke de produção.
+**Gate local:** 516 testes Python aprovados (10 ignorados sem base de teste); QA de catálogo, instituição e curso a 320/768/1440 px, zoom 200% e teclado aprovado; painel do estudante aprovado; `public/` e `backend/courseplatform/static/` sincronizados. Não foi encontrado rastreio M6 no frontend.
+
+**Gate Vercel:** projeto `courseplatform` da conta pessoal ligado a `Nunes99/courseplatform`; pré-visualização do commit `65ea2e1` aprovada. `PUBLIC_CATALOG_ORIGIN=https://lmtwebnairs.vercel.app` definido só para produção; Web Analytics desativado. Deployment de produção `dpl_Cu3oQSK53WjcPssbHbdjMsm6hm44` pronto: `/`, `/explorar`, `/instituicoes/lmtwebnairs`, `/admin`, `/platform`, API pública, assets, robots e sitemap responderam 200; instituição inexistente respondeu 404. Em Chrome real, `/explorar` e perfil institucional passaram a 320/768/1440 px sem erros JavaScript ou scroll horizontal. O catálogo de produção ainda não tem cursos publicados, portanto o detalhe real de curso ficou coberto pelos testes automatizados, não por smoke de produção.
 
 ## Checkpoint final
 
