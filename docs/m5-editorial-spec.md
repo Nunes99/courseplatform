@@ -1,0 +1,67 @@
+# M5 — Publicação editorial do agregador
+
+## Objetivo
+
+Separar a publicação pública do estado académico dos cursos. Nenhum curso,
+versão ou instituição aparece no agregador por estar apenas ativo internamente.
+Esta etapa entrega a camada de dados e API; as páginas públicas ficam para M6.
+
+## Capacidades e ordem
+
+| Módulo | Responsabilidade | Depende de |
+| --- | --- | --- |
+| `editorial-projections` | Entradas, snapshots, slugs, redirects e log | M4 |
+| `editorial-workflow` | Rascunho, revisão, pré-visualização e decisão institucional | `editorial-projections` |
+| `public-catalog-api` | Leitura mínima, paginada e cacheável | `editorial-workflow` |
+
+## Autorização e limites
+
+- `OWNER` e `ADMIN` com membership ativa podem editar, aprovar, publicar e
+  retirar apenas entradas da instituição da sessão ativa.
+- Os operadores globais consultam a auditoria, sem publicar implicitamente.
+- `REVIEWER` e `STUDENT` não têm operações editoriais.
+- A publicação exige ação explícita, curso da mesma instituição, versão
+  académica publicada e snapshot público restrito a campos aprovados.
+- Dados de estudantes, aulas, questões, emails internos e IDs de sessão nunca
+  entram no snapshot ou DTO público.
+- Uma entrada retirada deixa de aparecer publicamente, sem tocar matrículas ou
+  históricos. O snapshot anteriormente publicado não muda com edições futuras.
+- Registos novos começam em `DRAFT`; nenhuma migração preenche entradas a
+  partir de cursos existentes.
+
+## Compatibilidade e lançamento
+
+A projeção inicial foi aplicada em produção sem backfill, com o componente
+`editorial` em `20261014090000`. A versão geral `application` permanece em M4
+até o workflow e a API M5 passarem os testes e serem publicados.
+Como a execução ocorreu pelo SQL Editor, confirmar/reconciliar o histórico
+da CLI Supabase antes de uma futura execução automática das migrações.
+
+O frontend académico usa as rotas autenticadas de estudante. As rotas públicas
+legadas de cursos e instituições passam a consultar somente projeções
+explicitamente publicadas. Migrar os leitores antes de fechar os caminhos
+legados. A migração aditiva da base precede o código que a exige. Publicar
+apenas após testes de isolamento A/B, permissões negativas e leitura pública.
+
+## Verificação de saída
+
+1. Um curso ativo sem entrada editorial não aparece em nenhuma rota pública.
+2. `OWNER`/`ADMIN` de A não criam nem alteram entradas de B; `REVIEWER`,
+   `STUDENT` e operador global não publicam.
+3. Edição posterior do curso não altera o snapshot público publicado.
+4. Retirada remove a entrada das leituras públicas sem apagar matrículas.
+5. DTOs públicos não contêm PII, IDs internos sensíveis ou conteúdo de aulas.
+6. API tem paginação por cursor e headers de cache coerentes com a retirada.
+
+## Comandos e estrutura
+
+- Testes: `python -m unittest discover -s tests -v` com base PostgreSQL
+  descartável configurada para os testes de integração.
+- Verificações frontend: `node scripts/sync_frontend.cjs --check` e testes
+  de browser existentes.
+- Fonte: `backend/courseplatform/api`, `backend/courseplatform/domains`,
+  `supabase/migrations`; testes em `tests`.
+
+Manter o padrão de pedidos tipados da API, funções de domínio com transações
+explícitas e consultas sempre limitadas à instituição da sessão. Não alterar
+dados de produção, apagar históricos, criar instituições ou ativar cobrança.

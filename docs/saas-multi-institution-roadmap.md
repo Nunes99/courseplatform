@@ -344,6 +344,19 @@ Testes de saída:
 
 ### M5 — Modelo editorial do agregador
 
+Regra de autorização editorial acordada:
+
+- `OWNER` e `ADMIN` com membership ativa podem criar, submeter para revisão,
+  aprovar, publicar e retirar entradas apenas da própria instituição ativa.
+- A decisão editorial exige ação explícita e fica associada ao autor, data,
+  instituição e versão do snapshot no log editorial. Nenhum curso é publicado
+  automaticamente por estar ativo no ambiente académico.
+- `GLOBAL_OWNER` e `PLATFORM_ADMIN` supervisionam o estado e a auditoria do
+  catálogo, mas não publicam nem alteram entradas em nome da instituição por
+  autoridade global implícita. Qualquer intervenção delegada futura exige um
+  fluxo próprio, motivo e auditoria, fora desta regra inicial.
+- `REVIEWER` e `STUDENT` não recebem permissão editorial nesta fase.
+
 Entregas:
 
 - migrações das projeções públicas;
@@ -487,7 +500,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
 | M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
-| M5 Publicação editorial | Não iniciada |
+| M5 Publicação editorial | Migração aditiva `20261014090000` aplicada e verificada em produção; tabelas editoriais vazias, workflow e API ainda não implementados |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
 | M8 Segundo tenant piloto | Bloqueada pelas fases anteriores |
