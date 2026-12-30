@@ -10,7 +10,7 @@ Entregar `/explorar`, páginas públicas de instituição e curso, descoberta po
 - Manter `/` e as rotas autenticadas atuais. Adicionar páginas M6 sem mudar os URLs existentes; a mudança da raiz pertence à M9.
 - Estender a API paginada antes dos controlos de pesquisa. O cursor deve incorporar o conjunto de filtros/ordem, de modo que uma alteração de pesquisa não reutilize um cursor incompatível.
 - Gerar metadados e sitemap a partir da mesma consulta de publicação ativa usada pela API, com escaping de HTML e sem dados sensíveis. Conteúdo retirado não deve permanecer em sitemap nem resultados.
-- Não ativar analytics nem cookies de rastreio por defeito. A escolha de fornecedor e política de consentimento será necessária antes de publicar recolha real de eventos.
+- Lançar a M6 sem analytics nem cookies de rastreio, conforme decisão do proprietário. A escolha de fornecedor e política de consentimento será necessária antes de publicar recolha real de eventos numa etapa posterior.
 - `public/` é a fonte de frontend; `backend/courseplatform/static/` é gerado por `scripts/sync_frontend.cjs`.
 
 ## Ordem de trabalho
@@ -20,7 +20,7 @@ Entregar `/explorar`, páginas públicas de instituição e curso, descoberta po
 3. **Perfil institucional** — mostrar identidade e cursos publicados, com estados vazios e sem dados internos; ligação canónica a partir do catálogo.
 4. **Detalhe de curso** — apresentar apenas o snapshot publicado; preservar a intenção ao seguir para entrada/inscrição, sem criar fluxo comercial M7.
 5. **SEO público** — metadados, canonical, Open Graph, sitemap e robots coerentes com visibilidade editorial; verificar retirada e redirects.
-6. **Consentimento/medição** — definir e implementar mecanismo de consentimento sem PII académica antes de instrumentar eventos. Não integrar fornecedor sem decisão específica.
+6. **Consentimento/medição (adiada)** — definir e implementar mecanismo de consentimento sem PII académica antes de instrumentar eventos numa etapa posterior. Não integrar fornecedor nem interface de consentimento fictícia na M6.
 7. **Validação e publicação** — testes de API, QA em 320 px/200%/desktop, teclado, contraste, layout shift, consola, URLs e cache; publicar apenas após revisão do plano de execução e checklist operacional.
 
 Cada tarefa deve ser uma fatia verificável, tocando aproximadamente até cinco ficheiros de origem/teste. Se uma delas crescer, subdividir antes da implementação. Rever a API após a tarefa 1, a experiência completa após a 4 e a segurança/SEO antes da publicação.

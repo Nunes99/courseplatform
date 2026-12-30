@@ -22,8 +22,8 @@
 
 ## Checkpoint A
 
-- [ ] Pesquisa e filtros correspondem à API.
-- [ ] Regressões M5 passam; publicação continua explícita.
+- [x] Pesquisa e filtros correspondem à API.
+- [x] Regressões M5 passam; publicação continua explícita.
 
 ## 3. Perfil institucional público — concluída localmente
 
@@ -60,7 +60,7 @@
 
 **Resultado:** renderização inicial de conteúdo público, canonical, Open Graph, dados estruturados, sitemap revalidado e robots; retirada responde 404 e sai do sitemap. 516 testes Python aprovados. A indexação só é ativada após definir `PUBLIC_CATALOG_ORIGIN` como origem HTTPS canónica; sem ela as páginas ficam `noindex` e o sitemap retorna 503.
 
-## 6. Consentimento de analytics
+## 6. Consentimento de analytics — adiado por decisão do proprietário
 
 **Descrição:** Preparar consentimento explícito e medição anónima apenas após escolha de fornecedor/política.
 
@@ -68,15 +68,19 @@
 **Verificação:** QA de rede e testes de consentimento.
 **Dependências:** 2 e decisão do proprietário. **Ficheiros prováveis:** JS/CSS em `public/`, teste de navegador.
 
+**Decisão:** lançar a M6 sem analytics. Não adicionar scripts, eventos ou interface de consentimento fictícia nesta versão. Retomar a medição apenas após escolher fornecedor, política e texto de consentimento; verificar antes da publicação que não há rastreio M6.
+
 ## 7. Gate de lançamento
 
 **Descrição:** Validar e publicar M6 sem trocar `/`.
 
 **Critérios:** 320 px, zoom 200%, desktop, teclado e contraste aprovados; consola sem erros; sitemap/cache/retirada verificados; plano de migração revisto.
 **Verificação:** suite Python, sincronização frontend, QA de navegador e smoke em produção após deploy.
-**Dependências:** 1–6. **Ficheiros prováveis:** testes e documentação M6.
+**Dependências:** 1–5; a tarefa 6 foi adiada. **Ficheiros prováveis:** testes e documentação M6.
+
+**Gate local:** 516 testes Python aprovados (10 ignorados sem base de teste); QA de catálogo, instituição e curso a 320/768/1440 px, zoom 200% e teclado aprovado; painel do estudante aprovado; `public/` e `backend/courseplatform/static/` sincronizados. Não foi encontrado rastreio M6 no frontend. **Publicação pendente:** a ligação Vercel atual não expõe o projeto deste repositório, e falta confirmar a origem HTTPS canónica e o encaminhamento das rotas públicas antes do deploy e smoke em produção.
 
 ## Checkpoint final
 
-- [ ] Plano revisto pelo proprietário antes de implementação/publicação.
-- [ ] Nenhuma inscrição/pagamento M7 ou mudança da raiz M9 foi antecipada.
+- [x] O proprietário aprovou seguir por ordem e lançar sem analytics.
+- [x] Nenhuma inscrição/pagamento M7 ou mudança da raiz M9 foi antecipada.
