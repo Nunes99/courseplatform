@@ -28,7 +28,17 @@ async function main() {
             success: true, data: { entries, nextCursor: entries.length ? 'proxima-pagina' : null }
           }) });
         }
-        const file = path.join(root, 'public', url.pathname === '/explorar' ? 'explorar.html' : url.pathname.slice(1));
+        if (url.pathname === '/api/v1/catalog/institutions/instituicao-a') {
+          return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true,
+            data: { institution: { slug: 'instituicao-a', displayName: 'Instituição A',
+              headline: 'Formação técnica', description: 'Ensino aplicado.', logoUrl: '', websiteUrl: '' } } }) });
+        }
+        if (url.pathname === '/api/v1/catalog/institutions/instituicao-a/entries') {
+          return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true,
+            data: { entries: [sample], nextCursor: null } }) });
+        }
+        const file = path.join(root, 'public', url.pathname === '/explorar' ? 'explorar.html'
+          : url.pathname.startsWith('/instituicoes/') ? 'instituicao.html' : url.pathname.slice(1));
         try {
           const body = await fs.readFile(file);
           const contentType = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'application/javascript';
@@ -49,6 +59,12 @@ async function main() {
       await page.getByLabel('Curso ou instituição').fill('erro');
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByRole('button', { name: 'Tentar novamente' }).waitFor();
+      await page.goto(`${base}/instituicoes/instituicao-a`);
+      await page.getByRole('heading', { name: 'Instituição A' }).waitFor();
+      await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
+      assert.equal(await page.getByText('Formação técnica', { exact: true }).count(), 1);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+        `Scroll horizontal no perfil a ${width}px`);
       assert.deepEqual(errors, []);
       await page.close();
     }

@@ -16,7 +16,12 @@ function renderEntry(entry) {
   item.className = 'explore-entry';
   const institution = document.createElement('p');
   institution.className = 'explore-institution';
-  institution.textContent = entry.organizationName || 'Instituição';
+  if (entry.organizationSlug) {
+    const institutionLink = document.createElement('a');
+    institutionLink.href = `/instituicoes/${encodeURIComponent(entry.organizationSlug)}`;
+    institutionLink.textContent = entry.organizationName || 'Instituição';
+    institution.append(institutionLink);
+  } else institution.textContent = entry.organizationName || 'Instituição';
   const title = document.createElement('h3');
   title.textContent = entry.title || 'Curso';
   const description = document.createElement('p');

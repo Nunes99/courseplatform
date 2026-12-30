@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -349,6 +350,8 @@ app.include_router(typed_api_router)
 
 def static_file_response(raw_path: str):
     path = (raw_path or "index.html").lstrip("/")
+    if re.fullmatch(r"instituicoes/[a-z0-9]+(?:-[a-z0-9]+)*/?", path):
+        path = "instituicao.html"
     aliases = {
         "admin": "admin.html",
         "platform": "platform.html",

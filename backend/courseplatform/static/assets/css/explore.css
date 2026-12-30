@@ -50,6 +50,15 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
 .explore-pages { display: flex; justify-content: flex-end; margin-top: 20px; }
 .explore-pages a { display: inline-flex; min-height: 44px; align-items: center; padding: 8px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 14px; font-weight: 600; text-decoration: none; }
 .explore-footer { max-width: 1320px; margin: auto; padding: 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 13px; }
+.explore-back { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: 24px; font-size: 14px; font-weight: 600; }
+.institution-intro { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 24px; align-items: start; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-soft); }
+.institution-logo { width: 80px; height: 80px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: 700 32px Manrope, Inter, sans-serif; }
+.institution-logo img { width: 100%; height: 100%; object-fit: contain; }
+.institution-intro h1 { max-width: 100%; overflow-wrap: anywhere; }
+.institution-headline { margin: 12px 0 0; font-size: 17px; font-weight: 600; }
+.institution-description { max-width: 70ch; margin: 12px 0 0; color: var(--muted); white-space: pre-line; }
+.institution-website { display: inline-flex; min-height: 44px; align-items: center; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.institution-courses { margin-top: 32px; }
 :root[data-theme="dark"] .explore-header { background: #071f31; border-bottom: 1px solid var(--line); }
 :root[data-theme="dark"] .explore-filter-actions button, :root[data-theme="dark"] .explore-state button { background: #eac78b; border-color: #eac78b; color: #00365b; }
 @media (max-width: 760px) {
@@ -60,6 +69,7 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
   .explore-results-head { align-items: start; flex-direction: column; }
   #resultCount { text-align: left; }
   .explore-footer { padding-inline: 16px; flex-direction: column; }
+  .institution-intro { grid-template-columns: 1fr; gap: 16px; padding: 20px; }
 }
 @media (max-width: 380px) {
   .explore-brand { font-size: 14px; }

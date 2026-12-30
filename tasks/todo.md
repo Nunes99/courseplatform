@@ -25,13 +25,15 @@
 - [ ] Pesquisa e filtros correspondem à API.
 - [ ] Regressões M5 passam; publicação continua explícita.
 
-## 3. Perfil institucional público
+## 3. Perfil institucional público — concluída localmente
 
 **Descrição:** Exibir perfil aprovado e lista de cursos publicados por instituição.
 
 **Critérios:** não expõe staff/estudantes/configuração; URL direta e estado vazio funcionam; retirada desaparece da lista.
 **Verificação:** testes da API e QA de navegador.
 **Dependências:** 2. **Ficheiros prováveis:** shell/JS/CSS em `public/`, teste de navegador.
+
+**Resultado:** URL direta `/instituicoes/{slug}`, perfil e cursos aprovados, ligação a partir de `/explorar`; sem dados privados. QA 320/768/1440 px, 510 testes Python e sincronização estática aprovados. Mantém `noindex` até à tarefa SEO.
 
 ## 4. Detalhe público do curso
 
