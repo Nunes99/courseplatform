@@ -61,8 +61,14 @@ async function main() {
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       assert.equal(await page.getByText('1 curso nesta página').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Página seguinte' }).count(), 1);
+      assert.ok((await page.getByRole('button', { name: 'Aplicar filtros' }).boundingBox()).height >= 44);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Scroll horizontal a ${width}px`);
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()), '#071f31');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+        `Scroll horizontal em modo escuro a ${width}px`);
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
       if (width === 1440) {
         await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
@@ -73,6 +79,14 @@ async function main() {
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByText('Não há cursos publicados para esta pesquisa.').waitFor();
       assert.equal(new URL(page.url()).searchParams.get('q'), 'sem-resultados');
+      if (process.env.M6_SCREENSHOT_DIR) {
+        await fs.mkdir(process.env.M6_SCREENSHOT_DIR, { recursive: true });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.screenshot({ path: path.join(process.env.M6_SCREENSHOT_DIR, `m6-public-after-${width}.png`), fullPage: true });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+        await page.screenshot({ path: path.join(process.env.M6_SCREENSHOT_DIR, `m6-public-dark-${width}.png`), fullPage: true });
+        await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+      }
       await page.getByLabel('Curso ou instituição').fill('erro');
       await page.getByRole('button', { name: 'Aplicar filtros' }).click();
       await page.getByRole('button', { name: 'Tentar novamente' }).waitFor();
@@ -83,6 +97,9 @@ async function main() {
       await page.getByRole('heading', { name: 'Instituição A' }).waitFor();
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
       assert.equal(await page.getByText('Formação técnica', { exact: true }).count(), 1);
+      if (process.env.M6_SCREENSHOT_DIR) {
+        await page.screenshot({ path: path.join(process.env.M6_SCREENSHOT_DIR, `m6-institution-after-${width}.png`), fullPage: true });
+      }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
         `Scroll horizontal no perfil a ${width}px`);
       if (width === 1440) {
@@ -95,6 +112,9 @@ async function main() {
       assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()),
         'Saltar para o conteúdo');
       await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
+      if (process.env.M6_SCREENSHOT_DIR) {
+        await page.screenshot({ path: path.join(process.env.M6_SCREENSHOT_DIR, `m6-course-after-${width}.png`), fullPage: true });
+      }
       assert.equal(await page.getByText('segredo@example.test').count(), 0);
       const loginHref = await page.getByRole('link', { name: 'Entrar na plataforma' }).getAttribute('href');
       assert.equal(new URL(loginHref, base).searchParams.get('returnTo'), '/instituicoes/instituicao-a/cursos/curso-a');

@@ -10,17 +10,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/explore.css">
+  <link rel="stylesheet" href="/assets/css/public-refresh.css">
   <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
   <script type="module" src="/institution.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
   <header class="explore-header"><div class="explore-header-inner">
-    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">C</span><span>CoursePlatform</span></a>
+    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">C</span><span class="explore-brand-copy"><strong>CoursePlatform</strong><small>Catálogo de formação</small></span></a>
     <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a class="explore-signin" href="/">Entrar</a></nav>
   </div></header>
   <main id="conteudo" class="explore-shell">
-    <a class="explore-back" href="/explorar">← Voltar ao catálogo</a>
+    <a class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao catálogo</a>
     <section class="institution-intro" aria-labelledby="institution-title">
       <div id="institutionLogo" class="institution-logo" aria-hidden="true"></div>
       <div><p class="eyebrow">Instituição</p><h1 id="institution-title">A carregar instituição…</h1>
