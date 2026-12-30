@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#00365B">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Curso · CoursePlatform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/explore.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
+  <script type="module" src="/public-course.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+  <header class="explore-header"><div class="explore-header-inner">
+    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">C</span><span>CoursePlatform</span></a>
+    <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a class="explore-signin" href="/">Entrar</a></nav>
+  </div></header>
+  <main id="conteudo" class="explore-shell">
+    <a id="backToInstitution" class="explore-back" href="/explorar">← Voltar ao catálogo</a>
+    <div id="courseState" class="explore-state" role="status">A carregar o curso publicado…</div>
+    <article id="courseContent" class="public-course" hidden>
+      <div class="public-course-main">
+        <p class="eyebrow">Curso publicado</p>
+        <h1 id="courseTitle"></h1>
+        <p id="courseSummary" class="public-course-summary" hidden></p>
+        <div id="courseFacts" class="public-course-facts" aria-label="Informações do curso"></div>
+        <section id="courseDescriptionSection" class="public-course-section" hidden>
+          <h2>Sobre o curso</h2><p id="courseDescription"></p>
+        </section>
+        <section id="courseAudienceSection" class="public-course-section" hidden>
+          <h2>Para quem é</h2><p id="courseAudience"></p>
+        </section>
+      </div>
+      <aside class="public-course-aside" aria-labelledby="institution-heading">
+        <p class="eyebrow">Instituição responsável</p>
+        <h2 id="institution-heading"><a id="courseInstitution" href="/explorar"></a></h2>
+        <p>Consulte as informações da instituição para saber mais sobre a formação.</p>
+        <a id="courseLogin" class="public-course-cta" href="/">Entrar na plataforma</a>
+        <p class="public-course-note">A inscrição online ainda não está disponível nesta página.</p>
+      </aside>
+    </article>
+  </main>
+  <footer class="explore-footer"><span>CoursePlatform</span><span>Informações da versão publicada pela instituição.</span></footer>
+</body>
+</html>

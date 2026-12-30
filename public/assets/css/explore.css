@@ -59,6 +59,21 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
 .institution-description { max-width: 70ch; margin: 12px 0 0; color: var(--muted); white-space: pre-line; }
 .institution-website { display: inline-flex; min-height: 44px; align-items: center; margin-top: 12px; font-size: 14px; font-weight: 600; }
 .institution-courses { margin-top: 32px; }
+.public-course { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 300px); align-items: start; gap: 24px; }
+.public-course-main, .public-course-aside { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-soft); }
+.public-course h1 { max-width: 32ch; overflow-wrap: anywhere; }
+.public-course-summary { max-width: 70ch; margin: 16px 0 0; color: var(--muted); font-size: 17px; }
+.public-course-facts { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 0; }
+.public-course-facts > div { min-width: 120px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-soft); }
+.public-course-facts dt { color: var(--muted); font-size: 12px; }
+.public-course-facts dd { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+.public-course-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.public-course-section h2, .public-course-aside h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.public-course-section p, .public-course-aside p:not(.eyebrow) { max-width: 70ch; margin: 12px 0 0; color: var(--muted); white-space: pre-line; }
+.public-course-aside h2 { overflow-wrap: anywhere; }
+.public-course-cta { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 24px; padding: 8px 16px; border-radius: 6px; background: #00365b; color: #fff8e4; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+.public-course-aside .public-course-note { font-size: 12px; }
+:root[data-theme="dark"] .public-course-cta { background: #eac78b; color: #00365b; }
 :root[data-theme="dark"] .explore-header { background: #071f31; border-bottom: 1px solid var(--line); }
 :root[data-theme="dark"] .explore-filter-actions button, :root[data-theme="dark"] .explore-state button { background: #eac78b; border-color: #eac78b; color: #00365b; }
 @media (max-width: 760px) {
@@ -70,6 +85,8 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
   #resultCount { text-align: left; }
   .explore-footer { padding-inline: 16px; flex-direction: column; }
   .institution-intro { grid-template-columns: 1fr; gap: 16px; padding: 20px; }
+  .public-course { grid-template-columns: 1fr; }
+  .public-course-main, .public-course-aside { padding: 20px; }
 }
 @media (max-width: 380px) {
   .explore-brand { font-size: 14px; }

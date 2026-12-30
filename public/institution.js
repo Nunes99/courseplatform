@@ -47,7 +47,10 @@ function renderEntry(entry) {
   const item = document.createElement('li');
   item.className = 'explore-entry';
   const heading = document.createElement('h3');
-  heading.textContent = entry.title || 'Curso';
+  const link = document.createElement('a');
+  link.href = `/instituicoes/${encodeURIComponent(slug)}/cursos/${encodeURIComponent(entry.slug)}`;
+  link.textContent = entry.title || 'Curso';
+  heading.append(link);
   const summary = document.createElement('p');
   summary.className = 'explore-summary';
   summary.textContent = entry.summary || entry.description || 'Informações adicionais disponíveis em breve.';

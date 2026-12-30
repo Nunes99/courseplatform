@@ -5799,6 +5799,23 @@ input[type="search"] {
   }
 }
 
+.catalog-return-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px auto;
+  padding: 12px 16px;
+  max-width: 1320px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.catalog-return-banner a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+
 /* M5: institutional editorial publishing */
 .editorial-panel { margin-top: 24px; }
 .editorial-panel .table-scroll { overflow-x: auto; }

@@ -352,6 +352,8 @@ def static_file_response(raw_path: str):
     path = (raw_path or "index.html").lstrip("/")
     if re.fullmatch(r"instituicoes/[a-z0-9]+(?:-[a-z0-9]+)*/?", path):
         path = "instituicao.html"
+    elif re.fullmatch(r"instituicoes/[a-z0-9]+(?:-[a-z0-9]+)*/cursos/[a-z0-9]+(?:-[a-z0-9]+)*/?", path):
+        path = "curso-publico.html"
     aliases = {
         "admin": "admin.html",
         "platform": "platform.html",

@@ -23,7 +23,12 @@ function renderEntry(entry) {
     institution.append(institutionLink);
   } else institution.textContent = entry.organizationName || 'Instituição';
   const title = document.createElement('h3');
-  title.textContent = entry.title || 'Curso';
+  if (entry.organizationSlug && entry.slug) {
+    const courseLink = document.createElement('a');
+    courseLink.href = `/instituicoes/${encodeURIComponent(entry.organizationSlug)}/cursos/${encodeURIComponent(entry.slug)}`;
+    courseLink.textContent = entry.title || 'Curso';
+    title.append(courseLink);
+  } else title.textContent = entry.title || 'Curso';
   const description = document.createElement('p');
   description.className = 'explore-summary';
   description.textContent = entry.summary || entry.description || 'Informações adicionais disponíveis em breve.';

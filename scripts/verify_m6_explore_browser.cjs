@@ -37,7 +37,15 @@ async function main() {
           return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true,
             data: { entries: [sample], nextCursor: null } }) });
         }
+        if (url.pathname === '/api/v1/catalog/institutions/instituicao-a/entries/curso-antigo') {
+          return route.fulfill({ status: 308, headers: { Location: `${base}/api/v1/catalog/institutions/instituicao-a/entries/curso-a` } });
+        }
+        if (url.pathname === '/api/v1/catalog/institutions/instituicao-a/entries/curso-a') {
+          return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true,
+            data: { entry: { ...sample, description: 'Conteúdo público.', audience: 'Profissionais.', privateEmail: 'segredo@example.test' } } }) });
+        }
         const file = path.join(root, 'public', url.pathname === '/explorar' ? 'explorar.html'
+          : /^\/instituicoes\/[^/]+\/cursos\//.test(url.pathname) ? 'curso-publico.html'
           : url.pathname.startsWith('/instituicoes/') ? 'instituicao.html' : url.pathname.slice(1));
         try {
           const body = await fs.readFile(file);
@@ -65,10 +73,17 @@ async function main() {
       assert.equal(await page.getByText('Formação técnica', { exact: true }).count(), 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
         `Scroll horizontal no perfil a ${width}px`);
+      await page.goto(`${base}/instituicoes/instituicao-a/cursos/curso-a`);
+      await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
+      assert.equal(await page.getByText('segredo@example.test').count(), 0);
+      const loginHref = await page.getByRole('link', { name: 'Entrar na plataforma' }).getAttribute('href');
+      assert.equal(new URL(loginHref, base).searchParams.get('returnTo'), '/instituicoes/instituicao-a/cursos/curso-a');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
+        `Scroll horizontal no curso a ${width}px`);
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log('M6 explorar: resultados, filtros, estado vazio e 320/768/1440 px aprovados.');
+    console.log('M6 público: catálogo, instituição, curso e 320/768/1440 px aprovados.');
   } finally { await browser.close(); }
 }
 

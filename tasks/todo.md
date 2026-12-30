@@ -35,13 +35,15 @@
 
 **Resultado:** URL direta `/instituicoes/{slug}`, perfil e cursos aprovados, ligação a partir de `/explorar`; sem dados privados. QA 320/768/1440 px, 510 testes Python e sincronização estática aprovados. Mantém `noindex` até à tarefa SEO.
 
-## 4. Detalhe público do curso
+## 4. Detalhe público do curso — concluída localmente
 
 **Descrição:** Exibir o snapshot publicado e CTA sem criar inscrição M7.
 
 **Critérios:** não mostra aulas/gabaritos; redirecionamento de slug antigo funciona; intenção de navegação é preservada sem open redirect.
 **Verificação:** testes de rotas e QA de navegador.
 **Dependências:** 3. **Ficheiros prováveis:** JS/CSS em `public/`, `backend/courseplatform/app.py`, teste de navegador.
+
+**Resultado:** detalhe por URL direta, leitura exclusiva do snapshot publicado, links de catálogo/instituição e CTA de entrada com `returnTo` limitado a um caminho interno de curso. QA 320/768/1440 px, 510 testes Python e QA do painel do estudante aprovados. Sem inscrição M7; a página permanece `noindex` até à tarefa SEO.
 
 ## Checkpoint B
 

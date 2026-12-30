@@ -245,7 +245,23 @@ async function initialize() {
   }
 
   startPresenceHeartbeat();
-  route();
+  await route();
+}
+
+function showCatalogReturnLink() {
+  const returnTo = new URLSearchParams(location.search).get('returnTo') || '';
+  if (!/^\/instituicoes\/[a-z0-9]+(?:-[a-z0-9]+)*\/cursos\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(returnTo)) return;
+  root.querySelector('.catalog-return-banner')?.remove();
+  const banner = document.createElement('div');
+  banner.className = 'catalog-return-banner';
+  banner.setAttribute('role', 'status');
+  const label = document.createElement('span');
+  label.textContent = 'A sua sessão está ativa. Pode voltar ao curso que estava a consultar.';
+  const link = document.createElement('a');
+  link.href = returnTo;
+  link.textContent = 'Voltar ao curso';
+  banner.append(label, link);
+  root.prepend(banner);
 }
 
 function startPresenceHeartbeat() {
@@ -786,11 +802,13 @@ async function route() {
 
     if (isDashboardRoute(routeName)) {
       await renderDashboard(routeName);
+      showCatalogReturnLink();
       focusPageHeading(root);
       return;
     }
 
     await renderDashboard('overview');
+    showCatalogReturnLink();
     focusPageHeading(root);
   } catch (error) {
     if (!handleError(error)) renderStudentRouteError();
@@ -1064,6 +1082,7 @@ async function login(event) {
     setMobileHeaderActionsVisible(true);
     location.hash = '#/';
     await renderDashboard();
+    showCatalogReturnLink();
   } catch (error) {
     if (error instanceof ApiError && error.code === 'INVALID_CREDENTIALS') {
       errorBox.innerHTML = `
