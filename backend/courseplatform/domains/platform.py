@@ -553,6 +553,30 @@ def platform_dashboard(token: str) -> dict[str, Any]:
                 limit 100
                 """
             ).fetchall()
+            editorial_schema = conn.execute(
+                "select version from courseplatform.schema_versions where component = 'editorial'"
+            ).fetchone()
+            editorial_enabled = bool(
+                editorial_schema and int(editorial_schema.get("version") or 0) >= 20261014090000
+            )
+            editorial_counts = []
+            editorial_events = []
+            if editorial_enabled:
+                editorial_counts = conn.execute(
+                    """select o.slug as organization_slug, e.status, count(*) as total
+                       from courseplatform.catalog_entries e
+                       join courseplatform.organizations o on o.organization_id = e.organization_id
+                      group by o.slug, e.status order by o.slug, e.status"""
+                ).fetchall()
+                editorial_events = conn.execute(
+                    """select l.event_id, l.action, l.publication_number, l.created_at,
+                              o.slug as organization_slug, e.slug as entry_slug
+                       from courseplatform.catalog_publication_log l
+                       join courseplatform.catalog_entries e on e.entry_id = l.entry_id
+                         and e.organization_id = l.organization_id
+                       join courseplatform.organizations o on o.organization_id = l.organization_id
+                      order by l.event_id desc limit 25"""
+                ).fetchall()
             conn.commit()
     except ApiError:
         raise
@@ -574,6 +598,16 @@ def platform_dashboard(token: str) -> dict[str, Any]:
             "organizations": [_serialize_organization(row) for row in organization_rows],
             "onboardingRequests": [_serialize_onboarding(row) for row in request_rows],
             "provisioningEnabled": provisioning_enabled,
+            "editorialAudit": {
+                "enabled": editorial_enabled,
+                "counts": [{"organizationSlug": row["organization_slug"], "status": row["status"],
+                            "total": int(row["total"])} for row in editorial_counts],
+                "events": [{"eventId": row["event_id"], "action": row["action"],
+                            "publicationNumber": row["publication_number"],
+                            "createdAt": iso(row["created_at"]),
+                            "organizationSlug": row["organization_slug"],
+                            "entrySlug": row["entry_slug"]} for row in editorial_events],
+            },
         }
     )
 

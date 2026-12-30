@@ -1,12 +1,13 @@
 import unittest
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from backend.courseplatform.app import app
 from backend.courseplatform.contracts import ApiError
-from backend.courseplatform.domains import editorial
+from backend.courseplatform.domains import catalog, editorial
 
 
 class EditorialContractTests(unittest.TestCase):
@@ -14,6 +15,7 @@ class EditorialContractTests(unittest.TestCase):
         self.assertEqual("IN_REVIEW", editorial.next_status("DRAFT", "SUBMIT"))
         self.assertEqual("PUBLISHED", editorial.next_status("IN_REVIEW", "PUBLISH"))
         self.assertEqual("WITHDRAWN", editorial.next_status("PUBLISHED", "WITHDRAW"))
+        self.assertEqual("DRAFT", editorial.next_status("WITHDRAWN", "REOPEN"))
         with self.assertRaises(ApiError):
             editorial.next_status("DRAFT", "PUBLISH")
         with self.assertRaises(ApiError):
@@ -38,6 +40,53 @@ class EditorialContractTests(unittest.TestCase):
         self.assertIn("/api/v1/admin/catalog-entries", paths)
         self.assertIn("/api/v1/admin/catalog-entries/{entry_id}/preview", paths)
         self.assertIn("/api/v1/admin/catalog-entries/{entry_id}/transitions", paths)
+        self.assertIn("/api/v1/catalog/entries", paths)
+        self.assertIn("/api/v1/catalog/institutions/{organization_slug}/entries/{entry_slug}", paths)
+
+    def test_public_page_is_cacheable_but_revalidated_after_withdrawal(self):
+        client = TestClient(app)
+        published = {"success": True, "data": {"entries": [{"slug": "curso-a", "title": "Curso A"}], "nextCursor": None}}
+        withdrawn = {"success": True, "data": {"entries": [], "nextCursor": None}}
+        with patch.object(editorial, "list_public_entries", side_effect=[published, published, withdrawn]):
+            first = client.get("/api/v1/catalog/entries")
+            self.assertEqual(200, first.status_code)
+            self.assertIn("must-revalidate", first.headers["cache-control"])
+            etag = first.headers["etag"]
+            unchanged = client.get("/api/v1/catalog/entries", headers={"If-None-Match": etag})
+            self.assertEqual(304, unchanged.status_code)
+            changed = client.get("/api/v1/catalog/entries", headers={"If-None-Match": etag})
+            self.assertEqual(200, changed.status_code)
+            self.assertEqual([], changed.json()["data"]["entries"])
+            self.assertNotEqual(etag, changed.headers["etag"])
+
+    def test_old_slug_redirect_is_revalidated(self):
+        with patch.object(editorial, "get_public_entry", return_value={
+            "success": True, "data": {"redirectSlug": "curso-novo"}
+        }):
+            response = TestClient(app).get(
+                "/api/v1/catalog/institutions/instituicao/entries/curso-antigo",
+                follow_redirects=False,
+            )
+        self.assertEqual(308, response.status_code)
+        self.assertEqual("/api/v1/catalog/institutions/instituicao/entries/curso-novo",
+                         response.headers["location"])
+        self.assertIn("must-revalidate", response.headers["cache-control"])
+
+    def test_legacy_public_course_never_exposes_lessons(self):
+        runtime = SimpleNamespace(
+            fetch_one=lambda _query, _params: {"published_snapshot_json": {"title": "Curso A", "slug": "curso-a"}},
+            get_settings=lambda: SimpleNamespace(default_course_id="COURSE-A"),
+            success=lambda data: {"success": True, "data": data},
+        )
+        result = catalog.public_course_config_action({"courseId": "COURSE-A"}, runtime=runtime)
+        self.assertEqual([], result["data"]["lessons"])
+        self.assertEqual({"title": "Curso A", "slug": "curso-a"}, result["data"]["course"])
+
+    def test_public_cursor_rejects_malformed_input(self):
+        with self.assertRaises(ApiError):
+            editorial._decode_public_cursor("!!!")
+        encoded = editorial._public_cursor("institution-a", "curso-a")
+        self.assertEqual(("institution-a", "curso-a"), editorial._decode_public_cursor(encoded))
 
     def test_editorial_write_requires_admin_session_and_valid_transition(self):
         client = TestClient(app)

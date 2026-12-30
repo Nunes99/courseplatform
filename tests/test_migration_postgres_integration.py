@@ -142,6 +142,8 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
     def test_m5_editorial_publication_is_tenant_scoped_and_explicit(self):
         self._apply(migration_files())
         self.conn.execute("""
+            update courseplatform.organizations set public_listing_status = 'PUBLISHED'
+            where organization_id = 'ORG-LMTWEBNAIRS';
             insert into courseplatform.organizations (organization_id, slug, display_name)
             values ('ORG-M5-B', 'm5-b', 'Instituição B');
             insert into courseplatform.admins (admin_id, full_name, email, role)
@@ -161,6 +163,7 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
         with patch.object(editorial, "connection", side_effect=db_connection), patch.object(
             editorial, "_admin", return_value=({"admin_id": "ADMIN-M5"}, "ORG-LMTWEBNAIRS")
         ):
+            self.assertEqual([], editorial.list_public_entries()["data"]["entries"])
             with self.assertRaises(ApiError):
                 editorial.create_entry("token", {"courseId": "COURSE-M5-B",
                     "courseVersionId": "VERSION-M5-B", "slug": "curso-b"})
@@ -168,20 +171,64 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
                 "courseVersionId": "VERSION-M5-A", "slug": "curso-a", "summary": "Resumo A"})["data"]["entry"]
             entry_id = created["entryId"]
             self.assertEqual("DRAFT", created["status"])
+            self.assertEqual([], editorial.list_public_entries()["data"]["entries"])
+            with patch.object(editorial, "_admin", return_value=({"admin_id": "ADMIN-M5"}, "ORG-M5-B")):
+                other = editorial.create_entry("token", {"courseId": "COURSE-M5-B",
+                    "courseVersionId": "VERSION-M5-B", "slug": "curso-b"})["data"]["entry"]
+            with self.assertRaises(ApiError):
+                editorial.preview_entry("token", other["entryId"])
+            with self.assertRaises(ApiError):
+                editorial.update_entry("token", other["entryId"], {"slug": "curso-b-alterado",
+                    "expectedUpdatedAt": other["updatedAt"]})
+            with self.assertRaises(ApiError):
+                editorial.transition_entry("token", other["entryId"], {"action": "SUBMIT",
+                    "expectedUpdatedAt": other["updatedAt"]})
             submitted = editorial.transition_entry("token", entry_id, {"action": "SUBMIT",
                 "expectedUpdatedAt": created["updatedAt"]})["data"]["entry"]
             published = editorial.transition_entry("token", entry_id, {"action": "PUBLISH",
                 "expectedUpdatedAt": submitted["updatedAt"]})["data"]["entry"]
             self.assertEqual("PUBLISHED", published["status"])
+            public = editorial.list_public_entries()["data"]["entries"]
+            self.assertEqual(1, len(public))
+            self.assertEqual("Resumo A", public[0]["summary"])
+            self.assertNotIn("courseId", public[0])
+            self.assertNotIn("email", str(public[0]).lower())
+            self.assertEqual(public[0], editorial.get_public_entry("lmtwebnairs", "curso-a")["data"]["entry"])
+            second = editorial.create_entry("token", {"courseId": "COURSE-M5-A",
+                "courseVersionId": "VERSION-M5-A", "slug": "curso-a-2"})["data"]["entry"]
+            second_review = editorial.transition_entry("token", second["entryId"], {"action": "SUBMIT",
+                "expectedUpdatedAt": second["updatedAt"]})["data"]["entry"]
+            second_published = editorial.transition_entry("token", second["entryId"], {"action": "PUBLISH",
+                "expectedUpdatedAt": second_review["updatedAt"]})["data"]["entry"]
+            first_page = editorial.list_public_entries(limit=1)["data"]
+            second_page = editorial.list_public_entries(limit=1, cursor=first_page["nextCursor"])["data"]
+            self.assertEqual(["curso-a"], [item["slug"] for item in first_page["entries"]])
+            self.assertEqual(["curso-a-2"], [item["slug"] for item in second_page["entries"]])
+            self.assertIsNone(second_page["nextCursor"])
+            second_withdrawn = editorial.transition_entry("token", second["entryId"], {"action": "WITHDRAW",
+                "expectedUpdatedAt": second_published["updatedAt"]})["data"]["entry"]
             withdrawn = editorial.transition_entry("token", entry_id, {"action": "WITHDRAW",
                 "expectedUpdatedAt": published["updatedAt"]})["data"]["entry"]
             self.assertEqual("WITHDRAWN", withdrawn["status"])
+            self.assertEqual([], editorial.list_public_entries()["data"]["entries"])
+            with self.assertRaises(ApiError):
+                editorial.get_public_entry("lmtwebnairs", "curso-a")
+            reopened = editorial.transition_entry("token", second["entryId"], {"action": "REOPEN",
+                "expectedUpdatedAt": second_withdrawn["updatedAt"]})["data"]["entry"]
+            renamed = editorial.update_entry("token", second["entryId"], {"slug": "curso-a-novo",
+                "expectedUpdatedAt": reopened["updatedAt"]})["data"]["entry"]
+            reviewed_again = editorial.transition_entry("token", second["entryId"], {"action": "SUBMIT",
+                "expectedUpdatedAt": renamed["updatedAt"]})["data"]["entry"]
+            editorial.transition_entry("token", second["entryId"], {"action": "PUBLISH",
+                "expectedUpdatedAt": reviewed_again["updatedAt"]})
+            self.assertEqual("curso-a-novo", editorial.get_public_entry("lmtwebnairs", "curso-a-2")["data"]["redirectSlug"])
+            self.assertEqual("curso-a-novo", editorial.get_public_entry("lmtwebnairs", "curso-a-novo")["data"]["entry"]["slug"])
 
         stored = self.conn.execute("select published_snapshot_json, publication_number from courseplatform.catalog_entries where entry_id = %s", (entry_id,)).fetchone()
         self.assertEqual("Resumo A", stored[0]["summary"])
         self.assertEqual(1, stored[1])
         self.assertEqual(4, self.conn.execute("select count(*) from courseplatform.catalog_publication_log where entry_id = %s", (entry_id,)).fetchone()[0])
-        self.assertEqual(0, self.conn.execute("select count(*) from courseplatform.catalog_entries where organization_id = 'ORG-M5-B'").fetchone()[0])
+        self.assertEqual(1, self.conn.execute("select count(*) from courseplatform.catalog_entries where organization_id = 'ORG-M5-B'").fetchone()[0])
         self.conn.execute("update courseplatform.courses set description = 'Alteração posterior' where course_id = 'COURSE-M5-A'")
         unchanged = self.conn.execute("select published_snapshot_json from courseplatform.catalog_entries where entry_id = %s", (entry_id,)).fetchone()[0]
         self.assertEqual(stored[0], unchanged)

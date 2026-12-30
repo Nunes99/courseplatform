@@ -981,6 +981,54 @@ export class CoursePlatformApi {
     }, options);
   }
 
+  async editorialRequest(method, path, payload = null, params = {}) {
+    const url = new URL(path, new URL(this.apiUrl).origin);
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, String(value));
+    });
+    let response;
+    try {
+      response = await this.fetchWithTimeout(url.toString(), {
+        method,
+        redirect: 'follow',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          'x-admin-token': this.adminToken(),
+          ...(payload === null ? {} : { 'Content-Type': 'application/json' })
+        },
+        ...(payload === null ? {} : { body: JSON.stringify(payload) })
+      });
+    } catch (error) {
+      throw this.networkError(error);
+    }
+    const data = await this.parseResponse(response);
+    if (method !== 'GET') this.clearCache(this.adminCacheNamespace());
+    return data;
+  }
+
+  editorialEntries(limit = 50, cursor = '') {
+    return this.editorialRequest('GET', '/api/v1/admin/catalog-entries', null, { limit, cursor });
+  }
+
+  editorialCreateEntry(payload) {
+    return this.editorialRequest('POST', '/api/v1/admin/catalog-entries', payload);
+  }
+
+  editorialUpdateEntry(entryId, payload) {
+    return this.editorialRequest('PATCH', `/api/v1/admin/catalog-entries/${encodeURIComponent(entryId)}`, payload);
+  }
+
+  editorialPreviewEntry(entryId) {
+    return this.editorialRequest('GET', `/api/v1/admin/catalog-entries/${encodeURIComponent(entryId)}/preview`);
+  }
+
+  editorialTransitionEntry(entryId, action, expectedUpdatedAt) {
+    return this.editorialRequest('POST',
+      `/api/v1/admin/catalog-entries/${encodeURIComponent(entryId)}/transitions`,
+      { action, expectedUpdatedAt });
+  }
+
   adminCreateCourseVersion(courseId) {
     return this.mutateAdmin('adminCreateCourseVersion', { courseId });
   }

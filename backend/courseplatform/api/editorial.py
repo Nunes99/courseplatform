@@ -36,7 +36,7 @@ class UpdateEntryRequest(StrictRequest):
 
 
 class TransitionRequest(StrictRequest):
-    action: Literal["SUBMIT", "PUBLISH", "WITHDRAW"]
+    action: Literal["SUBMIT", "PUBLISH", "WITHDRAW", "REOPEN"]
     expected_updated_at: str = Field(alias="expectedUpdatedAt", min_length=1, max_length=64)
 
 

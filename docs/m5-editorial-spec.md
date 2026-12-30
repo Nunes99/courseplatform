@@ -33,16 +33,22 @@ Esta etapa entrega a camada de dados e API; as páginas públicas ficam para M6.
 
 A projeção inicial foi aplicada em produção sem backfill, com o componente
 `editorial` em `20261014090000`. A versão geral `application` permanece em M4
-até o workflow e a API M5 passarem os testes e serem publicados.
+porque a M5 usa um componente de esquema independente e não altera as
+dependências académicas da aplicação.
 Como a execução ocorreu pelo SQL Editor, confirmar/reconciliar o histórico
 da CLI Supabase antes de uma futura execução automática das migrações.
 
-O primeiro bloco do backend editorial expõe rotas autenticadas em
+O backend editorial expõe rotas autenticadas em
 `/api/v1/admin/catalog-entries` para listar, criar, editar e pré-visualizar
 rascunhos e fazer as transições `SUBMIT`, `PUBLISH` e `WITHDRAW`. Publicação
 exige uma versão académica já publicada e congela apenas campos permitidos.
-Ainda faltam a API pública da projeção, migração das leituras legadas e a
-interface administrativa. O ficheiro SQL no repositório omite o invólucro
+Uma entrada retirada pode voltar a rascunho com `REOPEN`; a transição fica
+registada como atualização no log existente, sem alterar a migração aplicada.
+A API pública lê apenas snapshots publicados, oferece paginação por cursor,
+ETag e redirects de slugs anteriores. As leituras públicas legadas deixam de
+expor cursos académicos sem publicação editorial. O painel institucional
+permite gerir o fluxo; o painel global mostra estados e eventos apenas para
+consulta. O ficheiro SQL no repositório omite o invólucro
 `BEGIN`/`COMMIT` usado na execução manual, para funcionar no executor de
 migrações que já abre uma transação.
 
@@ -67,7 +73,7 @@ apenas após testes de isolamento A/B, permissões negativas e leitura pública.
 - Testes: `python -m unittest discover -s tests -v` com base PostgreSQL
   descartável configurada para os testes de integração.
 - Verificações frontend: `node scripts/sync_frontend.cjs --check` e testes
-  de browser existentes.
+  de browser existentes, incluindo `node scripts/verify_m5_editorial_browser.cjs`.
 - Fonte: `backend/courseplatform/api`, `backend/courseplatform/domains`,
   `supabase/migrations`; testes em `tests`.
 

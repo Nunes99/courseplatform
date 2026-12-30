@@ -121,13 +121,14 @@ class M2CompletionTests(unittest.TestCase):
         }
         courses = [
             {
-                "course_id": "COURSE-1",
-                "course_code": "C-1",
-                "title": "Curso publicado",
-                "description": None,
-                "total_hours": 12,
-                "version_number": 2,
-                "internal_field": "never expose",
+                "published_snapshot_json": {
+                    "organizationSlug": "institution-a",
+                    "slug": "curso-publicado",
+                    "title": "Curso publicado",
+                    "description": "Descrição aprovada",
+                    "totalHours": 12,
+                    "versionNumber": 2,
+                },
             }
         ]
         result = catalog.public_institution_catalog_action(
@@ -136,9 +137,10 @@ class M2CompletionTests(unittest.TestCase):
         )
         public_course = result["data"]["courses"][0]
         self.assertEqual(
-            {"courseId", "courseCode", "title", "description", "totalHours", "versionNumber"},
+            {"organizationSlug", "slug", "title", "description", "totalHours", "versionNumber"},
             set(public_course),
         )
+        self.assertNotIn("courseId", public_course)
 
     def test_hidden_institution_is_not_exposed(self):
         with self.assertRaises(ApiError) as raised:

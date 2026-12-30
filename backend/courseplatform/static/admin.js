@@ -128,6 +128,10 @@ const state = {
     cursor: '', nextCursor: '', hasMore: false, returned: 0, total: 0, limit: 50, history: []
   },
   selectedCourseId: config.courseId,
+  editorial: {
+    entries: [], courses: [], nextCursor: '', cursor: '', history: [],
+    editing: null, versions: [], selectedCourseId: ''
+  },
   courseMode: 'list',
   courseView: 'overview',
   courseFilters: {
@@ -659,6 +663,10 @@ function renderAdminShell() {
           <img src="${iconUrl('book-shelf', blueIcon)}" alt="">
           <span>Cursos</span>
         </a>
+        ${canManagePlatform() ? `<a class="admin-nav" href="#/editorial" data-admin-view="editorial" aria-label="Publicação editorial" title="Publicação editorial">
+          <img src="${iconUrl('book-check', blueIcon)}" alt="">
+          <span>Publicação</span>
+        </a>` : ''}
         ${canManagePlatform() ? `
           <a class="admin-nav" href="#/videos" data-admin-view="videos" aria-label="Vídeos" title="Vídeos">
             <img src="${iconUrl('video-playlist', blueIcon)}" alt="">
@@ -790,6 +798,7 @@ async function routeAdminView(options = {}) {
       state.courseMode = 'list';
       return loadCourses();
     },
+    editorial: () => loadEditorialManagement(),
     videos: () => renderVideos(),
     brand: () => renderBrandSettings(),
     certifications: () => loadCertifications(),
@@ -6559,6 +6568,245 @@ function exportStudentsCsv(records) {
 
 function csvCell(value) {
   return `"${String(value ?? '').replaceAll('"', '""')}"`;
+}
+
+async function loadEditorialCourseOptions() {
+  const courses = [];
+  let cursor = '';
+  for (let page = 0; page < 20; page += 1) {
+    const result = await api.adminCourses({ status: 'ACTIVE', limit: 100, cursor });
+    courses.push(...(result.courses || []).map((item) => item.course).filter(Boolean));
+    cursor = result.pagination?.nextCursor || '';
+    if (!result.pagination?.hasMore || !cursor) break;
+  }
+  return courses;
+}
+
+async function loadEditorialManagement() {
+  const main = document.querySelector('#adminMain');
+  if (!main || !canManagePlatform()) return;
+  main.innerHTML = loadingTemplate('A carregar a publicação editorial...');
+  try {
+    const [entries, courses] = await Promise.all([
+      api.editorialEntries(50, state.editorial.cursor),
+      loadEditorialCourseOptions()
+    ]);
+    state.editorial.entries = entries.entries || [];
+    state.editorial.nextCursor = entries.nextCursor || '';
+    state.editorial.courses = courses;
+    if (requestedAdminView() === 'editorial') renderEditorialManagement();
+  } catch (error) {
+    renderAdminLoadError(error, loadEditorialManagement);
+  }
+}
+
+function editorialStatusLabel(status) {
+  return ({ DRAFT: 'Rascunho', IN_REVIEW: 'Em revisão', PUBLISHED: 'Publicado',
+    WITHDRAWN: 'Retirado' })[status] || status;
+}
+
+function renderEditorialManagement() {
+  const main = document.querySelector('#adminMain');
+  const entries = state.editorial.entries;
+  main.innerHTML = `
+    <div class="admin-page-heading">
+      <div><p class="eyebrow">Agregador público</p><h1>Publicação editorial</h1>
+        <p>Prepare, reveja e publique cursos sem alterar o conteúdo académico nem as matrículas.</p></div>
+      <div class="admin-heading-actions">
+        <button class="button button-primary" type="button" id="newEditorialEntry">Nova entrada</button>
+      </div>
+    </div>
+    <section class="admin-content-panel editorial-panel">
+      <div class="course-section-heading"><div><h2>Entradas da instituição</h2>
+        <p>Só entradas com o estado «Publicado» ficam visíveis no catálogo público.</p></div></div>
+      <div class="table-scroll">
+        <table class="editorial-table">
+          <thead><tr><th>Entrada</th><th>Curso</th><th>Estado</th><th>Atualização</th><th>Ações</th></tr></thead>
+          <tbody>${entries.length ? entries.map((entry) => `
+            <tr>
+              <td><strong>${escapeHtml(entry.slug)}</strong><small>Publicação ${Number(entry.publicationNumber || 0)}</small></td>
+              <td>${escapeHtml(state.editorial.courses.find((course) => course.courseId === entry.courseId)?.title || entry.courseId)}</td>
+              <td><span class="status-pill editorial-status editorial-status-${escapeHtml(entry.status.toLowerCase())}">${escapeHtml(editorialStatusLabel(entry.status))}</span></td>
+              <td>${escapeHtml(formatDate(entry.updatedAt, true))}</td>
+              <td><div class="admin-row-actions">
+                <button class="button button-secondary button-small" type="button" data-editorial-preview="${escapeHtml(entry.entryId)}">Pré-visualizar</button>
+                ${entry.status === 'DRAFT' ? `
+                  <button class="button button-secondary button-small" type="button" data-editorial-edit="${escapeHtml(entry.entryId)}">Editar</button>
+                  <button class="button button-primary button-small" type="button" data-editorial-action="SUBMIT" data-editorial-id="${escapeHtml(entry.entryId)}">Submeter</button>
+                ` : ''}
+                ${entry.status === 'PUBLISHED' ? `<button class="button button-secondary button-small" type="button" data-editorial-action="WITHDRAW" data-editorial-id="${escapeHtml(entry.entryId)}">Retirar</button>` : ''}
+                ${entry.status === 'WITHDRAWN' ? `<button class="button button-secondary button-small" type="button" data-editorial-action="REOPEN" data-editorial-id="${escapeHtml(entry.entryId)}">Reabrir rascunho</button>` : ''}
+              </div></td>
+            </tr>`).join('') : '<tr><td colspan="5"><p class="empty-note">Ainda não existem entradas editoriais. Os cursos académicos não são publicados automaticamente.</p></td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="editorial-pagination">
+        <button class="button button-secondary button-small" type="button" id="editorialPrevious" ${state.editorial.history.length ? '' : 'disabled'}>Anterior</button>
+        <button class="button button-secondary button-small" type="button" id="editorialNext" ${state.editorial.nextCursor ? '' : 'disabled'}>Seguinte</button>
+      </div>
+    </section>`;
+  main.querySelector('#newEditorialEntry')?.addEventListener('click', () => showEditorialEntryDialog());
+  main.querySelector('#editorialPrevious')?.addEventListener('click', () => {
+    state.editorial.cursor = state.editorial.history.pop() || '';
+    loadEditorialManagement();
+  });
+  main.querySelector('#editorialNext')?.addEventListener('click', () => {
+    state.editorial.history.push(state.editorial.cursor);
+    state.editorial.cursor = state.editorial.nextCursor;
+    loadEditorialManagement();
+  });
+  main.querySelectorAll('[data-editorial-edit]').forEach((button) => button.addEventListener('click', () => {
+    const entry = entries.find((item) => item.entryId === button.dataset.editorialEdit);
+    if (entry) showEditorialEntryDialog(entry);
+  }));
+  main.querySelectorAll('[data-editorial-preview]').forEach((button) => button.addEventListener('click', () => {
+    showEditorialPreview(button.dataset.editorialPreview, button);
+  }));
+  main.querySelectorAll('[data-editorial-action]').forEach((button) => button.addEventListener('click', () => {
+    const entry = entries.find((item) => item.entryId === button.dataset.editorialId);
+    if (entry) performEditorialTransition(entry, button.dataset.editorialAction, button);
+  }));
+  reportHeight();
+}
+
+function showEditorialEntryDialog(entry = null) {
+  const editing = Boolean(entry);
+  const overlay = document.createElement('div');
+  overlay.className = 'dialog-overlay';
+  overlay.innerHTML = `
+    <div class="dialog-card editorial-dialog" role="dialog" aria-modal="true" aria-labelledby="editorialDialogTitle">
+      <button class="dialog-close" type="button" aria-label="Fechar">×</button>
+      <p class="eyebrow">${editing ? 'Editar rascunho' : 'Nova entrada editorial'}</p>
+      <h2 id="editorialDialogTitle">${editing ? 'Dados para publicação' : 'Preparar curso para publicação'}</h2>
+      <p>O conteúdo académico não será alterado. A publicação requer uma versão académica publicada.</p>
+      <form class="form-stack" id="editorialEntryForm">
+        ${editing ? `<p><strong>Curso:</strong> ${escapeHtml(state.editorial.courses.find((course) => course.courseId === entry.courseId)?.title || entry.courseId)}</p>` : `
+          <label><span>Curso</span><select name="courseId" required>
+            <option value="">Selecione um curso</option>
+            ${state.editorial.courses.map((course) => `<option value="${escapeHtml(course.courseId)}">${escapeHtml(course.title || course.courseCode || course.courseId)}</option>`).join('')}
+          </select></label>
+          <label><span>Versão académica</span><select name="courseVersionId" required disabled>
+            <option value="">Selecione primeiro um curso</option>
+          </select></label>`}
+        <label><span>Slug público</span><input name="slug" minlength="3" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required value="${escapeHtml(entry?.slug || '')}" placeholder="nome-do-curso"></label>
+        <label><span>Resumo</span><textarea name="summary" maxlength="500" rows="3">${escapeHtml(entry?.draft?.summary || '')}</textarea></label>
+        <div class="editorial-form-grid">
+          <label><span>Público-alvo</span><input name="audience" maxlength="300" value="${escapeHtml(entry?.draft?.audience || '')}"></label>
+          <label><span>Modalidade</span><input name="modality" maxlength="80" value="${escapeHtml(entry?.draft?.modality || '')}"></label>
+          <label><span>Idioma</span><input name="language" maxlength="16" value="${escapeHtml(entry?.draft?.language || 'pt')}"></label>
+        </div>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancelar</button>
+          <button class="button button-primary" type="submit">${editing ? 'Guardar rascunho' : 'Criar rascunho'}</button></div>
+      </form>
+    </div>`;
+  document.body.appendChild(overlay);
+  bindDialogClose(overlay);
+  const form = overlay.querySelector('#editorialEntryForm');
+  form.elements.courseId?.addEventListener('change', async () => {
+    const courseId = form.elements.courseId.value;
+    const select = form.elements.courseVersionId;
+    select.disabled = true;
+    select.innerHTML = '<option value="">A carregar versões...</option>';
+    if (!courseId) {
+      select.innerHTML = '<option value="">Selecione primeiro um curso</option>';
+      return;
+    }
+    try {
+      const structure = await api.adminCourseStructureFor(courseId);
+      if (form.elements.courseId.value !== courseId) return;
+      const versions = (structure.versions || []).filter((version) => version.status === 'PUBLISHED');
+      select.innerHTML = `<option value="">Selecione uma versão publicada</option>${versions.map((version) => `
+        <option value="${escapeHtml(version.courseVersionId)}">Versão ${escapeHtml(version.versionNumber)} · ${escapeHtml(version.title || '')}</option>`).join('')}`;
+      select.disabled = !versions.length;
+      if (!versions.length) showToast('Este curso ainda não possui uma versão académica publicada.', 'warning');
+    } catch (error) {
+      select.innerHTML = '<option value="">Não foi possível carregar versões</option>';
+      handleAdminError(error);
+    }
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    const values = Object.fromEntries(new FormData(form));
+    setBusy(button, true, 'A guardar...');
+    try {
+      if (editing) await api.editorialUpdateEntry(entry.entryId, { ...values, expectedUpdatedAt: entry.updatedAt });
+      else await api.editorialCreateEntry(values);
+      overlay.remove();
+      showToast(editing ? 'Rascunho atualizado.' : 'Rascunho criado.', 'success');
+      state.editorial.cursor = '';
+      state.editorial.history = [];
+      await loadEditorialManagement();
+    } catch (error) {
+      handleAdminError(error);
+    } finally {
+      setBusy(button, false);
+    }
+  });
+  form.elements[editing ? 'slug' : 'courseId']?.focus();
+}
+
+async function showEditorialPreview(entryId, triggerButton = null) {
+  setBusy(triggerButton, true, 'A abrir...');
+  try {
+    const result = await api.editorialPreviewEntry(entryId);
+    const entry = result.entry;
+    const preview = result.preview;
+    const overlay = document.createElement('div');
+    overlay.className = 'dialog-overlay';
+    overlay.innerHTML = `
+      <div class="dialog-card editorial-dialog" role="dialog" aria-modal="true" aria-labelledby="editorialPreviewTitle">
+        <button class="dialog-close" type="button" aria-label="Fechar">×</button>
+        <p class="eyebrow">Pré-visualização pública</p>
+        <h2 id="editorialPreviewTitle">${escapeHtml(preview.title || '')}</h2>
+        <p>${escapeHtml(preview.description || '')}</p>
+        <dl class="student-detail-list">
+          <div><dt>Instituição</dt><dd>${escapeHtml(preview.organizationName || '')}</dd></div>
+          <div><dt>Endereço</dt><dd>${escapeHtml(preview.organizationSlug || '')}/${escapeHtml(preview.slug || '')}</dd></div>
+          <div><dt>Resumo</dt><dd>${escapeHtml(preview.summary || '—')}</dd></div>
+          <div><dt>Público-alvo</dt><dd>${escapeHtml(preview.audience || '—')}</dd></div>
+          <div><dt>Modalidade</dt><dd>${escapeHtml(preview.modality || '—')}</dd></div>
+          <div><dt>Idioma</dt><dd>${escapeHtml(preview.language || 'pt')}</dd></div>
+          <div><dt>Carga horária</dt><dd>${escapeHtml(preview.totalHours || 0)} h</dd></div>
+        </dl>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Fechar</button>
+          ${entry.status === 'IN_REVIEW' ? `<button class="button button-primary" type="button" id="publishEditorialEntry">Publicar entrada</button>` : ''}
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    bindDialogClose(overlay);
+    overlay.querySelector('#publishEditorialEntry')?.addEventListener('click', async (event) => {
+      const published = await performEditorialTransition(entry, 'PUBLISH', event.currentTarget);
+      if (published) overlay.remove();
+    });
+  } catch (error) {
+    handleAdminError(error);
+  } finally {
+    setBusy(triggerButton, false);
+  }
+}
+
+async function performEditorialTransition(entry, action, button) {
+  const messages = {
+    SUBMIT: 'Submeter este rascunho para revisão?',
+    PUBLISH: 'Publicar esta entrada no catálogo público agora?',
+    WITHDRAW: 'Retirar esta entrada do catálogo público? As matrículas e o histórico serão preservados.',
+    REOPEN: 'Reabrir esta entrada como rascunho? O conteúdo continuará oculto até nova publicação.'
+  };
+  if (!confirmAdminAction(messages[action])) return false;
+  setBusy(button, true, 'A guardar...');
+  try {
+    await api.editorialTransitionEntry(entry.entryId, action, entry.updatedAt);
+    showToast({ SUBMIT: 'Entrada submetida para revisão.', PUBLISH: 'Entrada publicada.',
+      WITHDRAW: 'Entrada retirada do catálogo público.', REOPEN: 'Entrada reaberta como rascunho.' }[action], 'success');
+    await loadEditorialManagement();
+    return true;
+  } catch (error) {
+    handleAdminError(error);
+    return false;
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 async function loadCourses(options = {}) {

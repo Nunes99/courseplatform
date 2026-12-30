@@ -500,7 +500,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
 | M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
-| M5 Publicação editorial | Migração aditiva `20261014090000` aplicada; fluxo editorial autenticado implementado e testado localmente; API pública e interface ainda pendentes |
+| M5 Publicação editorial | Migração aditiva `20261014090000` aplicada; fluxo institucional, projeção pública, isolamento das leituras legadas, auditoria global e interface editorial implementados; validação local aprovada; publicação em produção por confirmar |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
 | M8 Segundo tenant piloto | Bloqueada pelas fases anteriores |
@@ -508,7 +508,9 @@ Antes de M4–M7 precisam de decisão explícita:
 
 ## Próxima ação autorizável
 
-Iniciar o modelo editorial M5 com dados sintéticos. Uma cópia
+Validar a publicação da M5 em produção e, depois, iniciar a interface do
+agregador público M6. A entrada de cursos no catálogo exige publicação
+editorial explícita; não há preenchimento automático. Uma cópia
 recuperável e um ensaio de restauro da base e do Storage ficam adiados por
 decisão do proprietário, que considera os dados atuais apenas de teste. Antes
 de eliminar estudantes, ativar uma segunda organização ou prometer portabilidade

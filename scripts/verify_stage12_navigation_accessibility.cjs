@@ -405,6 +405,7 @@ async function main() {
 
     await page.locator('[data-admin-view="credentials"]').click();
     await page.waitForURL(/#\/credentials$/);
+    await page.waitForFunction(() => document.querySelector('[data-admin-view="credentials"]')?.getAttribute('aria-current') === 'page');
     assert.equal(await page.locator('[data-admin-view="credentials"]').getAttribute('aria-current'), 'page');
     await page.waitForFunction(() => document.activeElement?.matches('#adminMain h1'));
     assert.equal(await page.locator('#adminMain h1').innerText(), 'Credenciais');

@@ -1,5 +1,7 @@
 """Tenant-scoped editorial publication, distinct from academic course versions."""
 
+import base64
+import binascii
 import copy
 import json
 import re
@@ -18,6 +20,7 @@ TRANSITIONS = {
     ("DRAFT", "SUBMIT"): "IN_REVIEW",
     ("IN_REVIEW", "PUBLISH"): "PUBLISHED",
     ("PUBLISHED", "WITHDRAW"): "WITHDRAWN",
+    ("WITHDRAWN", "REOPEN"): "DRAFT",
 }
 
 
@@ -49,6 +52,88 @@ def public_snapshot(
         "totalHours": float(version.get("total_hours") or 0),
         "versionNumber": int(version["version_number"]),
     }
+
+
+def _public_cursor(organization_slug: str, entry_slug: str) -> str:
+    raw = json.dumps([organization_slug, entry_slug], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def _decode_public_cursor(cursor: str) -> tuple[str, str]:
+    if not cursor:
+        return "", ""
+    if len(cursor) > 256 or not re.fullmatch(r"[A-Za-z0-9_-]+", cursor):
+        raise ApiError("CATALOG_CURSOR_INVALID", "O cursor do catálogo é inválido.")
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
+        values = json.loads(raw)
+        if (not isinstance(values, list) or len(values) != 2
+                or not all(isinstance(value, str) and SLUG_PATTERN.fullmatch(value)
+                           for value in values)):
+            raise ValueError("Invalid cursor")
+        return values[0], values[1]
+    except (ValueError, UnicodeDecodeError, binascii.Error) as error:
+        raise ApiError("CATALOG_CURSOR_INVALID", "O cursor do catálogo é inválido.") from error
+
+
+def list_public_entries(limit: int = 24, cursor: str = "", organization_slug: str = "") -> dict[str, Any]:
+    after_organization, after_entry = _decode_public_cursor(cursor)
+    if organization_slug:
+        organization_slug = _validate_slug(organization_slug)
+        if after_organization and after_organization != organization_slug:
+            raise ApiError("CATALOG_CURSOR_INVALID", "O cursor não pertence a esta instituição.")
+    with connection() as conn:
+        _require_schema(conn)
+        rows = conn.execute(
+            """select o.slug as organization_slug, e.slug as entry_slug,
+                      e.published_snapshot_json
+                 from courseplatform.catalog_entries e
+                 join courseplatform.organizations o on o.organization_id = e.organization_id
+                where e.status = 'PUBLISHED' and e.published_snapshot_json is not null
+                  and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'
+                  and (%s = '' or o.slug = %s)
+                  and (o.slug, e.slug) > (%s, %s)
+                order by o.slug, e.slug limit %s""",
+            (organization_slug, organization_slug, after_organization, after_entry, limit + 1),
+        ).fetchall()
+    visible = rows[:limit]
+    return success({
+        "entries": [row["published_snapshot_json"] for row in visible],
+        "nextCursor": (_public_cursor(visible[-1]["organization_slug"], visible[-1]["entry_slug"])
+                       if len(rows) > limit else None),
+    })
+
+
+def get_public_entry(organization_slug: str, entry_slug: str) -> dict[str, Any]:
+    organization_slug = _validate_slug(organization_slug)
+    entry_slug = _validate_slug(entry_slug)
+    with connection() as conn:
+        _require_schema(conn)
+        row = conn.execute(
+            """select e.published_snapshot_json
+                 from courseplatform.catalog_entries e
+                 join courseplatform.organizations o on o.organization_id = e.organization_id
+                where o.slug = %s and e.slug = %s and e.status = 'PUBLISHED'
+                  and e.published_snapshot_json is not null
+                  and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'""",
+            (organization_slug, entry_slug),
+        ).fetchone()
+        if row:
+            return success({"entry": row["published_snapshot_json"]})
+        redirected = conn.execute(
+            """select e.slug
+                 from courseplatform.catalog_slug_redirects r
+                 join courseplatform.catalog_entries e
+                   on e.entry_id = r.entry_id and e.organization_id = r.organization_id
+                 join courseplatform.organizations o on o.organization_id = e.organization_id
+                where o.slug = %s and r.old_slug = %s and e.status = 'PUBLISHED'
+                  and e.published_snapshot_json is not null
+                  and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'""",
+            (organization_slug, entry_slug),
+        ).fetchone()
+    if redirected:
+        return success({"redirectSlug": redirected["slug"]})
+    raise ApiError("CATALOG_ENTRY_NOT_FOUND", "Curso não encontrado no catálogo público.")
 
 
 def _validate_slug(value: str) -> str:
@@ -258,13 +343,14 @@ def transition_entry(token: str, entry_id: str, payload: dict[str, Any]) -> dict
         else:
             changed = conn.execute(
                 """update courseplatform.catalog_entries
-                   set status = %s, withdrawn_at = case when %s = 'WITHDRAW' then now() else withdrawn_at end,
+                   set status = %s, withdrawn_at = case when %s = 'WITHDRAW' then now() else null end,
                        updated_by_admin_id = %s, updated_at = now()
                    where entry_id = %s and organization_id = %s returning *""",
                 (status, action, admin["admin_id"], entry_id, organization_id),
             ).fetchone()
         _event(conn, changed, admin["admin_id"],
-               {"SUBMIT": "SUBMITTED", "PUBLISH": "PUBLISHED", "WITHDRAW": "WITHDRAWN"}[action],
+               {"SUBMIT": "SUBMITTED", "PUBLISH": "PUBLISHED", "WITHDRAW": "WITHDRAWN",
+                "REOPEN": "UPDATED"}[action],
                snapshot)
         conn.commit()
     return success({"entry": _view(changed)})

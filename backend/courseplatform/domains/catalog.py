@@ -102,39 +102,16 @@ def public_institution_catalog_action(payload: dict[str, Any], *, runtime: "Cata
         raise ApiError("ORGANIZATION_NOT_FOUND", "Instituição não encontrada.")
     rows = runtime.fetch_all(
         """
-        select c.course_id, c.course_code,
-               coalesce(v.title, c.title) as title,
-               coalesce(v.description, c.description) as description,
-               coalesce(v.total_hours, c.total_hours) as total_hours,
-               v.version_number
-        from courseplatform.courses c
-        join lateral (
-          select cv.title, cv.description, cv.total_hours, cv.version_number
-          from courseplatform.course_versions cv
-          where cv.course_id = c.course_id
-            and cv.status = 'PUBLISHED'
-          order by cv.version_number desc
-          limit 1
-        ) v on true
-        where c.organization_id = %s
-          and c.status = 'ACTIVE'
-          and c.catalog_visibility = 'PUBLIC'
-        order by lower(coalesce(v.title, c.title)), c.course_id
+        select e.published_snapshot_json
+          from courseplatform.catalog_entries e
+         where e.organization_id = %s and e.status = 'PUBLISHED'
+           and e.published_snapshot_json is not null
+         order by e.slug
         limit 100
         """,
         (organization["organization_id"],),
     )
-    courses = [
-        {
-            "courseId": row["course_id"],
-            "courseCode": row["course_code"],
-            "title": row["title"],
-            "description": row.get("description") or "",
-            "totalHours": float(row.get("total_hours") or 0),
-            "versionNumber": int(row["version_number"]),
-        }
-        for row in rows
-    ]
+    courses = [copy.deepcopy(row["published_snapshot_json"]) for row in rows]
     return runtime.success(
         {"institution": _public_institution(organization), "courses": courses}
     )
@@ -197,26 +174,22 @@ class CatalogRuntime:
 
 
 def public_course_config_action(payload: dict[str, Any], *, runtime: CatalogRuntime):
-    fetch_all = runtime.fetch_all
-    fetch_one = runtime.fetch_one
     get_settings = runtime.get_settings
-    public_course = runtime.public_course
-    public_lesson = runtime.public_lesson
     success = runtime.success
     course_id = payload.get("courseId") or get_settings().default_course_id
-    course = fetch_one(
-        "select * from courseplatform.courses where course_id = %s and status = 'ACTIVE'",
+    row = runtime.fetch_one(
+        """select e.published_snapshot_json
+             from courseplatform.catalog_entries e
+             join courseplatform.organizations o on o.organization_id = e.organization_id
+            where e.course_id = %s and e.status = 'PUBLISHED'
+              and e.published_snapshot_json is not null
+              and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'
+            order by e.published_at desc, e.entry_id desc limit 1""",
         (course_id,),
     )
-    lessons = fetch_all(
-        """
-        select * from courseplatform.lessons
-        where course_id = %s and status = 'ACTIVE'
-        order by lesson_number
-        """,
-        (course_id,),
-    )
-    return success({"course": public_course(course), "lessons": [public_lesson(row) for row in lessons]})
+    # The legacy route remains for clients, but must never expose academic lessons.
+    return success({"course": copy.deepcopy(row["published_snapshot_json"]) if row else None,
+                    "lessons": []})
 
 
 def read_media_config_action(course_id: str, *, runtime: CatalogRuntime):
@@ -306,13 +279,10 @@ def public_media_config_action(payload: dict[str, Any], *, runtime: CatalogRunti
     get_settings = runtime.get_settings
     read_media_config = runtime.read_media_config
     success = runtime.success
-    media = read_media_config(payload.get("courseId") or get_settings().default_course_id)
-    videos = [
-        video
-        for video in media.get("videos", [])
-        if video.get("status", "ACTIVE") == "ACTIVE" and video.get("visibility") != "SELECTED"
-    ]
-    return success({"mediaConfig": {**media, "videos": videos}})
+    course_id = payload.get("courseId") or get_settings().default_course_id
+    media = read_media_config(course_id)
+    # Branding is public; course media and lesson links require student authentication.
+    return success({"mediaConfig": {"logoUrl": media.get("logoUrl") or "", "videos": []}})
 
 
 def admin_media_config_action(payload: dict[str, Any], *, runtime: CatalogRuntime):
