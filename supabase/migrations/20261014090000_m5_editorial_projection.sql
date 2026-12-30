@@ -1,6 +1,5 @@
 -- M5: a publicação pública é uma decisão editorial separada do curso.
 -- Migração apenas aditiva: nenhum curso existente é publicado automaticamente.
-begin;
 set lock_timeout = '5s';
 set statement_timeout = '120s';
 
@@ -118,5 +117,3 @@ values ('editorial', 20261014090000, now())
 on conflict (component) do update
 set version = excluded.version, applied_at = excluded.applied_at
 where courseplatform.schema_versions.version < excluded.version;
-
-commit;

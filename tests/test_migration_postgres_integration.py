@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 
 from backend.courseplatform.contracts import ApiError, iso
 from backend.courseplatform.db import EXPECTED_SCHEMA_VERSION
-from backend.courseplatform.domains import platform
+from backend.courseplatform.domains import editorial, platform
 from backend.courseplatform.security import hash_secret
 from scripts import export_institution
 from scripts.export_institution import collect_institution_records, create_export, verify_export
@@ -138,6 +138,53 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
                 "select 1 from pg_roles where rolname = 'courseplatform_runtime'"
             ).fetchone()
         )
+
+    def test_m5_editorial_publication_is_tenant_scoped_and_explicit(self):
+        self._apply(migration_files())
+        self.conn.execute("""
+            insert into courseplatform.organizations (organization_id, slug, display_name)
+            values ('ORG-M5-B', 'm5-b', 'Instituição B');
+            insert into courseplatform.admins (admin_id, full_name, email, role)
+            values ('ADMIN-M5', 'Editor', 'editor-m5@example.test', 'OWNER');
+            insert into courseplatform.courses (course_id, course_code, title, organization_id)
+            values ('COURSE-M5-A', 'M5-A', 'Curso A', 'ORG-LMTWEBNAIRS'),
+                   ('COURSE-M5-B', 'M5-B', 'Curso B', 'ORG-M5-B');
+            insert into courseplatform.course_versions
+              (course_version_id, course_id, version_number, status, title, description, total_hours, published_at)
+            values ('VERSION-M5-A', 'COURSE-M5-A', 1, 'PUBLISHED', 'Curso A', 'Descrição pública', 12, now()),
+                   ('VERSION-M5-B', 'COURSE-M5-B', 1, 'PUBLISHED', 'Curso B', 'Privado B', 8, now());
+        """)
+
+        def db_connection():
+            return psycopg.connect(TEST_DATABASE_URL, row_factory=dict_row)
+
+        with patch.object(editorial, "connection", side_effect=db_connection), patch.object(
+            editorial, "_admin", return_value=({"admin_id": "ADMIN-M5"}, "ORG-LMTWEBNAIRS")
+        ):
+            with self.assertRaises(ApiError):
+                editorial.create_entry("token", {"courseId": "COURSE-M5-B",
+                    "courseVersionId": "VERSION-M5-B", "slug": "curso-b"})
+            created = editorial.create_entry("token", {"courseId": "COURSE-M5-A",
+                "courseVersionId": "VERSION-M5-A", "slug": "curso-a", "summary": "Resumo A"})["data"]["entry"]
+            entry_id = created["entryId"]
+            self.assertEqual("DRAFT", created["status"])
+            submitted = editorial.transition_entry("token", entry_id, {"action": "SUBMIT",
+                "expectedUpdatedAt": created["updatedAt"]})["data"]["entry"]
+            published = editorial.transition_entry("token", entry_id, {"action": "PUBLISH",
+                "expectedUpdatedAt": submitted["updatedAt"]})["data"]["entry"]
+            self.assertEqual("PUBLISHED", published["status"])
+            withdrawn = editorial.transition_entry("token", entry_id, {"action": "WITHDRAW",
+                "expectedUpdatedAt": published["updatedAt"]})["data"]["entry"]
+            self.assertEqual("WITHDRAWN", withdrawn["status"])
+
+        stored = self.conn.execute("select published_snapshot_json, publication_number from courseplatform.catalog_entries where entry_id = %s", (entry_id,)).fetchone()
+        self.assertEqual("Resumo A", stored[0]["summary"])
+        self.assertEqual(1, stored[1])
+        self.assertEqual(4, self.conn.execute("select count(*) from courseplatform.catalog_publication_log where entry_id = %s", (entry_id,)).fetchone()[0])
+        self.assertEqual(0, self.conn.execute("select count(*) from courseplatform.catalog_entries where organization_id = 'ORG-M5-B'").fetchone()[0])
+        self.conn.execute("update courseplatform.courses set description = 'Alteração posterior' where course_id = 'COURSE-M5-A'")
+        unchanged = self.conn.execute("select published_snapshot_json from courseplatform.catalog_entries where entry_id = %s", (entry_id,)).fetchone()[0]
+        self.assertEqual(stored[0], unchanged)
 
     def test_institution_export_follows_ownership_without_crossing_tenants(self):
         self._apply(migration_files())

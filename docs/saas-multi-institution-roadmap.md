@@ -500,7 +500,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M2 Isolamento dos domínios | Concluída com gate A/B aprovado; cinco testes PostgreSQL não executados aceites como risco residual |
 | M3 Storage e operação | Concluída e validada no ambiente real; dados sintéticos A/B revertidos |
 | M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
-| M5 Publicação editorial | Migração aditiva `20261014090000` aplicada e verificada em produção; tabelas editoriais vazias, workflow e API ainda não implementados |
+| M5 Publicação editorial | Migração aditiva `20261014090000` aplicada; fluxo editorial autenticado implementado e testado localmente; API pública e interface ainda pendentes |
 | M6 Agregador público | Planeada |
 | M7 Inscrição/comercialização | Não iniciada |
 | M8 Segundo tenant piloto | Bloqueada pelas fases anteriores |

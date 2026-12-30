@@ -37,6 +37,15 @@ até o workflow e a API M5 passarem os testes e serem publicados.
 Como a execução ocorreu pelo SQL Editor, confirmar/reconciliar o histórico
 da CLI Supabase antes de uma futura execução automática das migrações.
 
+O primeiro bloco do backend editorial expõe rotas autenticadas em
+`/api/v1/admin/catalog-entries` para listar, criar, editar e pré-visualizar
+rascunhos e fazer as transições `SUBMIT`, `PUBLISH` e `WITHDRAW`. Publicação
+exige uma versão académica já publicada e congela apenas campos permitidos.
+Ainda faltam a API pública da projeção, migração das leituras legadas e a
+interface administrativa. O ficheiro SQL no repositório omite o invólucro
+`BEGIN`/`COMMIT` usado na execução manual, para funcionar no executor de
+migrações que já abre uma transação.
+
 O frontend académico usa as rotas autenticadas de estudante. As rotas públicas
 legadas de cursos e instituições passam a consultar somente projeções
 explicitamente publicadas. Migrar os leitores antes de fechar os caminhos
