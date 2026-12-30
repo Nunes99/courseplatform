@@ -10,13 +10,15 @@
 
 **Resultado:** pesquisa por texto, idioma, modalidade e duração; ordenação por catálogo, nome, novidade e relevância; cursor associado aos filtros. 510 testes Python aprovados (10 ignorados sem base de teste) e teste PostgreSQL M5/M6 aprovado num contentor local descartável. Sem migração ou alteração em produção.
 
-## 2. Explorar cursos
+## 2. Explorar cursos — concluída localmente
 
 **Descrição:** Criar `/explorar` com estado na URL, pesquisa, filtros disponíveis, ordenação e paginação.
 
 **Critérios:** URL reproduz o mesmo resultado; estados vazio/erro/loading são claros; funciona por teclado e a 320 px.
 **Verificação:** QA de navegador, `node scripts/sync_frontend.cjs --check`.
 **Dependências:** 1. **Ficheiros prováveis:** shell/JS/CSS em `public/`, `backend/courseplatform/app.py`, teste de navegador.
+
+**Resultado:** `/explorar` serve a página pública sem alterar `/`; filtros e cursor vivem na URL; existem estados de carregamento, vazio e erro. QA com API simulada aprovado a 320/768/1440 px, sem scroll horizontal; frontend sincronizado. A página permanece `noindex` até completar o SEO da M6.
 
 ## Checkpoint A
 

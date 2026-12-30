@@ -1,0 +1,59 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+const root = path.resolve(__dirname, '..');
+const base = 'http://127.0.0.1:8779';
+const sample = { organizationSlug: 'instituicao-a', organizationName: 'Instituição A',
+  slug: 'curso-a', title: 'Curso de Operações', summary: 'Formação técnica aplicada.',
+  modality: 'Online', language: 'pt', totalHours: 12 };
+
+async function main() {
+  const browser = await chromium.launch({ headless: true,
+    executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  try {
+    for (const width of [320, 768, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-PT' });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== base) return route.fulfill({ status: 200, body: '' });
+        if (url.pathname === '/api/v1/catalog/entries') {
+          if (url.searchParams.get('q') === 'erro') return route.fulfill({ status: 503,
+            contentType: 'application/json', body: JSON.stringify({ success: false }) });
+          const entries = url.searchParams.get('q') === 'sem-resultados' ? [] : [sample];
+          return route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+            success: true, data: { entries, nextCursor: entries.length ? 'proxima-pagina' : null }
+          }) });
+        }
+        const file = path.join(root, 'public', url.pathname === '/explorar' ? 'explorar.html' : url.pathname.slice(1));
+        try {
+          const body = await fs.readFile(file);
+          const contentType = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'application/javascript';
+          return route.fulfill({ contentType, body });
+        } catch { return route.fulfill({ status: 404, body: '' }); }
+      });
+      await page.goto(`${base}/explorar`);
+      await page.getByRole('heading', { name: 'Encontre a sua próxima formação' }).waitFor();
+      await page.getByRole('heading', { name: 'Curso de Operações' }).waitFor();
+      assert.equal(await page.getByText('1 curso nesta página').count(), 1);
+      assert.equal(await page.getByRole('link', { name: 'Página seguinte' }).count(), 1);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+      assert.equal(overflow, false, `Scroll horizontal a ${width}px`);
+      await page.getByLabel('Curso ou instituição').fill('sem-resultados');
+      await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+      await page.getByText('Não há cursos publicados para esta pesquisa.').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('q'), 'sem-resultados');
+      await page.getByLabel('Curso ou instituição').fill('erro');
+      await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+      await page.getByRole('button', { name: 'Tentar novamente' }).waitFor();
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+    console.log('M6 explorar: resultados, filtros, estado vazio e 320/768/1440 px aprovados.');
+  } finally { await browser.close(); }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

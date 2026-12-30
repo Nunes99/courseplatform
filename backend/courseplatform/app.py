@@ -354,6 +354,7 @@ def static_file_response(raw_path: str):
         "platform": "platform.html",
         "verify": "verify.html",
         "connection-test": "connection-test.html",
+        "explorar": "explorar.html",
     }
     path = aliases.get(path, path)
     for static_dir in STATIC_DIRS:
