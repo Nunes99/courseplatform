@@ -1,0 +1,74 @@
+# M6 — tarefas e checkpoints
+
+## 1. Pesquisa pública paginada — concluída localmente
+
+**Descrição:** Estender a leitura das entradas publicadas com pesquisa textual, filtros suportados e ordenação estável, sem ampliar o DTO.
+
+**Critérios:** entrada não publicada nunca aparece; cursor é rejeitado após mudança de filtros; limites de consulta são validados.
+**Verificação:** testes unitários/de integração do catálogo e regressão M5.
+**Dependências:** M5. **Ficheiros prováveis:** `backend/courseplatform/domains/editorial.py`, `backend/courseplatform/api/catalog.py`, `tests/test_m5_editorial.py`, novo teste M6.
+
+**Resultado:** pesquisa por texto, idioma, modalidade e duração; ordenação por catálogo, nome, novidade e relevância; cursor associado aos filtros. 510 testes Python aprovados (10 ignorados sem base de teste) e teste PostgreSQL M5/M6 aprovado num contentor local descartável. Sem migração ou alteração em produção.
+
+## 2. Explorar cursos
+
+**Descrição:** Criar `/explorar` com estado na URL, pesquisa, filtros disponíveis, ordenação e paginação.
+
+**Critérios:** URL reproduz o mesmo resultado; estados vazio/erro/loading são claros; funciona por teclado e a 320 px.
+**Verificação:** QA de navegador, `node scripts/sync_frontend.cjs --check`.
+**Dependências:** 1. **Ficheiros prováveis:** shell/JS/CSS em `public/`, `backend/courseplatform/app.py`, teste de navegador.
+
+## Checkpoint A
+
+- [ ] Pesquisa e filtros correspondem à API.
+- [ ] Regressões M5 passam; publicação continua explícita.
+
+## 3. Perfil institucional público
+
+**Descrição:** Exibir perfil aprovado e lista de cursos publicados por instituição.
+
+**Critérios:** não expõe staff/estudantes/configuração; URL direta e estado vazio funcionam; retirada desaparece da lista.
+**Verificação:** testes da API e QA de navegador.
+**Dependências:** 2. **Ficheiros prováveis:** shell/JS/CSS em `public/`, teste de navegador.
+
+## 4. Detalhe público do curso
+
+**Descrição:** Exibir o snapshot publicado e CTA sem criar inscrição M7.
+
+**Critérios:** não mostra aulas/gabaritos; redirecionamento de slug antigo funciona; intenção de navegação é preservada sem open redirect.
+**Verificação:** testes de rotas e QA de navegador.
+**Dependências:** 3. **Ficheiros prováveis:** JS/CSS em `public/`, `backend/courseplatform/app.py`, teste de navegador.
+
+## Checkpoint B
+
+- [ ] `/explorar`, instituição e curso funcionam em desktop/mobile e teclado.
+- [ ] Nenhum dado privado aparece nos DTOs ou no HTML.
+
+## 5. SEO e retirada
+
+**Descrição:** Criar metadados canónicos, Open Graph, sitemap e robots a partir de publicações visíveis.
+
+**Critérios:** retirada remove URLs do sitemap e resultados; páginas inexistentes não são indexáveis; cache é coerente.
+**Verificação:** testes HTTP de publicação/retirada e inspeção de HTML/sitemap.
+**Dependências:** 4. **Ficheiros prováveis:** `backend/courseplatform/app.py`, módulo de renderização pública, testes HTTP.
+
+## 6. Consentimento de analytics
+
+**Descrição:** Preparar consentimento explícito e medição anónima apenas após escolha de fornecedor/política.
+
+**Critérios:** sem consentimento não há rastreio; eventos não contêm PII académica; revogação funciona.
+**Verificação:** QA de rede e testes de consentimento.
+**Dependências:** 2 e decisão do proprietário. **Ficheiros prováveis:** JS/CSS em `public/`, teste de navegador.
+
+## 7. Gate de lançamento
+
+**Descrição:** Validar e publicar M6 sem trocar `/`.
+
+**Critérios:** 320 px, zoom 200%, desktop, teclado e contraste aprovados; consola sem erros; sitemap/cache/retirada verificados; plano de migração revisto.
+**Verificação:** suite Python, sincronização frontend, QA de navegador e smoke em produção após deploy.
+**Dependências:** 1–6. **Ficheiros prováveis:** testes e documentação M6.
+
+## Checkpoint final
+
+- [ ] Plano revisto pelo proprietário antes de implementação/publicação.
+- [ ] Nenhuma inscrição/pagamento M7 ou mudança da raiz M9 foi antecipada.

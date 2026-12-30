@@ -88,6 +88,68 @@ class EditorialContractTests(unittest.TestCase):
         encoded = editorial._public_cursor("institution-a", "curso-a")
         self.assertEqual(("institution-a", "curso-a"), editorial._decode_public_cursor(encoded))
 
+    def test_search_cursor_is_bound_to_filters_and_publication_rules(self):
+        class FakeResult:
+            def fetchall(self):
+                return [
+                    {"organization_slug": "instituicao", "entry_slug": slug,
+                     "published_snapshot_json": {"slug": slug}, "title_sort": slug,
+                     "published_at": "2026-01-01T00:00:00Z", "relevance_score": 1}
+                    for slug in ("curso-a", "curso-b")
+                ]
+
+            def fetchone(self):
+                return {"version": editorial.EDITORIAL_VERSION}
+
+        class FakeConnection:
+            def __init__(self):
+                self.queries = []
+
+            def execute(self, query, params=()):
+                self.queries.append((query, params))
+                return FakeResult()
+
+        fake = FakeConnection()
+
+        @contextmanager
+        def fake_connection():
+            yield fake
+
+        with patch.object(editorial, "connection", fake_connection):
+            first = editorial.search_public_entries(limit=1, query="curso", language="pt",
+                                                   sort="name")["data"]
+            self.assertEqual(["curso-a"], [item["slug"] for item in first["entries"]])
+            self.assertTrue(first["nextCursor"])
+            editorial.search_public_entries(limit=1, cursor=first["nextCursor"],
+                                            query="curso", language="pt", sort="name")
+            with self.assertRaises(ApiError) as changed:
+                editorial.search_public_entries(limit=1, cursor=first["nextCursor"],
+                                                query="outro", language="pt", sort="name")
+            self.assertEqual("CATALOG_CURSOR_INVALID", changed.exception.code)
+        sql, params = next((sql, params) for sql, params in fake.queries
+                           if "from visible where" in sql)
+        self.assertIn("e.status = 'PUBLISHED'", sql)
+        self.assertIn("o.public_listing_status = 'PUBLISHED'", sql)
+        self.assertIn("published_snapshot_json->>'organizationName'", sql)
+        self.assertNotIn("o.display_name", sql)
+        self.assertIn("(title_sort, organization_slug, entry_slug) >", sql)
+        self.assertEqual(["curso-a", "instituicao", "curso-a"], params[-4:-1])
+
+    def test_search_filters_validate_bounds_and_api_contract(self):
+        for filters in ({"limit": 0}, {"sort": "private"}, {"min_hours": 20, "max_hours": 10},
+                        {"query": "x" * 101}, {"min_hours": float("nan")}):
+            with self.subTest(filters=filters), self.assertRaises(ApiError):
+                editorial.search_public_entries(**filters)
+        client = TestClient(app)
+        invalid = client.get("/api/v1/catalog/entries?sort=private")
+        self.assertEqual(422, invalid.status_code)
+        with patch.object(editorial, "search_public_entries", return_value={
+            "success": True, "data": {"entries": [], "nextCursor": None}
+        }) as search:
+            response = client.get("/api/v1/catalog/entries?q=curso&language=pt&minHours=2&sort=relevance")
+        self.assertEqual(200, response.status_code)
+        search.assert_called_once_with(24, "", "", "curso", "pt", "", 2.0, None, "relevance")
+
     def test_editorial_write_requires_admin_session_and_valid_transition(self):
         client = TestClient(app)
         missing_session = client.post("/api/v1/admin/catalog-entries", json={

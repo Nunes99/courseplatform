@@ -200,6 +200,21 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
                 "expectedUpdatedAt": second["updatedAt"]})["data"]["entry"]
             second_published = editorial.transition_entry("token", second["entryId"], {"action": "PUBLISH",
                 "expectedUpdatedAt": second_review["updatedAt"]})["data"]["entry"]
+            for ordering in ("catalog", "name", "newest", "relevance"):
+                first_search = editorial.search_public_entries(limit=1, query="curso", sort=ordering)["data"]
+                second_search = editorial.search_public_entries(
+                    limit=1, query="curso", sort=ordering,
+                    cursor=first_search["nextCursor"])["data"]
+                self.assertEqual({"curso-a", "curso-a-2"},
+                                 {first_search["entries"][0]["slug"],
+                                  second_search["entries"][0]["slug"]})
+                self.assertIsNone(second_search["nextCursor"])
+            self.assertEqual(2, len(editorial.search_public_entries(
+                language="pt", min_hours=12, max_hours=12)["data"]["entries"]))
+            self.assertEqual([], editorial.search_public_entries(
+                modality="presencial")["data"]["entries"])
+            self.assertEqual([], editorial.search_public_entries(
+                organization_slug="m5-b")["data"]["entries"])
             first_page = editorial.list_public_entries(limit=1)["data"]
             second_page = editorial.list_public_entries(limit=1, cursor=first_page["nextCursor"])["data"]
             self.assertEqual(["curso-a"], [item["slug"] for item in first_page["entries"]])
@@ -211,6 +226,7 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
                 "expectedUpdatedAt": published["updatedAt"]})["data"]["entry"]
             self.assertEqual("WITHDRAWN", withdrawn["status"])
             self.assertEqual([], editorial.list_public_entries()["data"]["entries"])
+            self.assertEqual([], editorial.search_public_entries(query="curso", sort="relevance")["data"]["entries"])
             with self.assertRaises(ApiError):
                 editorial.get_public_entry("lmtwebnairs", "curso-a")
             reopened = editorial.transition_entry("token", second["entryId"], {"action": "REOPEN",

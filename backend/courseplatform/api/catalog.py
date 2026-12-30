@@ -1,6 +1,6 @@
 import hashlib
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -52,13 +52,29 @@ async def _public_editorial_response(request: Request, operation, *args):
     return JSONResponse(result, headers=headers)
 
 
+def _entry_listing(limit, cursor, organization_slug, q, language, modality,
+                   min_hours, max_hours, sort):
+    if q or language or modality or min_hours is not None or max_hours is not None or sort != "catalog":
+        return editorial.search_public_entries, (limit, cursor, organization_slug,
+                                                 q, language, modality, min_hours, max_hours, sort)
+    return editorial.list_public_entries, (limit, cursor, organization_slug)
+
+
 @router.get("/entries", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
 async def list_public_entries(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
-    cursor: Annotated[str, Query(max_length=256)] = "",
+    cursor: Annotated[str, Query(max_length=1024)] = "",
+    q: Annotated[str, Query(max_length=100)] = "",
+    language: Annotated[str, Query(max_length=32)] = "",
+    modality: Annotated[str, Query(max_length=40)] = "",
+    min_hours: Annotated[float | None, Query(alias="minHours", ge=0, le=10000)] = None,
+    max_hours: Annotated[float | None, Query(alias="maxHours", ge=0, le=10000)] = None,
+    sort: Literal["catalog", "name", "newest", "relevance"] = "catalog",
 ):
-    return await _public_editorial_response(request, editorial.list_public_entries, limit, cursor, "")
+    operation, args = _entry_listing(limit, cursor, "", q, language, modality,
+                                     min_hours, max_hours, sort)
+    return await _public_editorial_response(request, operation, *args)
 
 
 @router.get("/institutions/{organization_slug}/entries", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
@@ -66,10 +82,17 @@ async def list_institution_entries(
     request: Request,
     organization_slug: OrganizationSlug,
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
-    cursor: Annotated[str, Query(max_length=256)] = "",
+    cursor: Annotated[str, Query(max_length=1024)] = "",
+    q: Annotated[str, Query(max_length=100)] = "",
+    language: Annotated[str, Query(max_length=32)] = "",
+    modality: Annotated[str, Query(max_length=40)] = "",
+    min_hours: Annotated[float | None, Query(alias="minHours", ge=0, le=10000)] = None,
+    max_hours: Annotated[float | None, Query(alias="maxHours", ge=0, le=10000)] = None,
+    sort: Literal["catalog", "name", "newest", "relevance"] = "catalog",
 ):
-    return await _public_editorial_response(request, editorial.list_public_entries,
-                                             limit, cursor, organization_slug)
+    operation, args = _entry_listing(limit, cursor, organization_slug, q, language,
+                                     modality, min_hours, max_hours, sort)
+    return await _public_editorial_response(request, operation, *args)
 
 
 @router.get("/institutions/{organization_slug}/entries/{entry_slug}", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
