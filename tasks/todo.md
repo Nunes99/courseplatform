@@ -78,7 +78,7 @@
 **Verificação:** suite Python, sincronização frontend, QA de navegador e smoke em produção após deploy.
 **Dependências:** 1–5; a tarefa 6 foi adiada. **Ficheiros prováveis:** testes e documentação M6.
 
-**Gate local:** 516 testes Python aprovados (10 ignorados sem base de teste); QA de catálogo, instituição e curso a 320/768/1440 px, zoom 200% e teclado aprovado; painel do estudante aprovado; `public/` e `backend/courseplatform/static/` sincronizados. Não foi encontrado rastreio M6 no frontend. **Publicação pendente:** a ligação Vercel atual não expõe o projeto deste repositório, e falta confirmar a origem HTTPS canónica e o encaminhamento das rotas públicas antes do deploy e smoke em produção.
+**Gate local:** 516 testes Python aprovados (10 ignorados sem base de teste); QA de catálogo, instituição e curso a 320/768/1440 px, zoom 200% e teclado aprovado; painel do estudante aprovado; `public/` e `backend/courseplatform/static/` sincronizados. Não foi encontrado rastreio M6 no frontend. **Gate Vercel:** o projeto `courseplatform` foi identificado na conta pessoal ligada a `Nunes99/courseplatform`; `lmtwebnairs.vercel.app` é o domínio principal verificado e Web Analytics está desativado. A rota `/explorar` chega ao backend atual, mas responde 404 antes da publicação M6. Faltam deploy de pré-visualização, smoke, configuração de `PUBLIC_CATALOG_ORIGIN` e deploy/smoke de produção.
 
 ## Checkpoint final
 
