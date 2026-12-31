@@ -505,7 +505,7 @@ class NotificationChannelBackendTests(unittest.TestCase):
     def test_admin_secrets_require_strong_shared_encryption_key(self):
         settings = SimpleNamespace(notification_config_encryption_key="short")
         common = (
-            patch.object(actions, "admin_context", return_value=("session", {"admin_id": "ADM-1"})),
+            patch.object(actions, "admin_context", return_value=({"organization_id": "ORG-LMTWEBNAIRS"}, {"admin_id": "ADM-1"})),
             patch.object(actions, "prepare_notification_feature_schema"),
             patch.object(actions, "get_settings", return_value=settings),
         )
@@ -515,7 +515,7 @@ class NotificationChannelBackendTests(unittest.TestCase):
         self.assertEqual(email_error.exception.code, "WEAK_NOTIFICATION_ENCRYPTION_KEY")
 
         with (
-            patch.object(actions, "admin_context", return_value=("session", {"admin_id": "ADM-1"})),
+            patch.object(actions, "admin_context", return_value=({"organization_id": "ORG-LMTWEBNAIRS"}, {"admin_id": "ADM-1"})),
             patch.object(actions, "prepare_notification_feature_schema"),
             patch.object(actions, "get_settings", return_value=settings),
         ):

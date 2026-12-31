@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 from ..contracts import ApiError
+from ..organization_scope import require_course, require_course_version, require_lesson
 from ..reviewer_scopes import (
     admin_from_context,
     admin_organization_id,
@@ -1426,24 +1427,8 @@ def admin_course_structure_action(payload: dict[str, Any], *, runtime: CatalogRu
     admin = admin_from_context(admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"}))
     course_id = payload.get("courseId") or get_settings().default_course_id
     with connection() as conn:
-        if admin.get("role") == "REVIEWER":
-            allowed = conn.execute(
-                """
-                select 1 from courseplatform.reviewer_scopes
-                where admin_id = %s and status = 'ACTIVE'
-                  and (scope_type = 'GLOBAL' or course_id = %s)
-                limit 1
-                """,
-                (admin["admin_id"], course_id),
-            ).fetchone()
-            if not allowed:
-                raise ApiError("REVIEWER_SCOPE_REQUIRED", "Este curso está fora do seu âmbito de revisão.")
-        course = conn.execute(
-            "select * from courseplatform.courses where course_id = %s",
-            (course_id,),
-        ).fetchone()
-        if not course:
-            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
+        course = require_course(conn, admin_organization_id(admin), course_id)
+        require_course_scope(conn, admin, course_id)
         lessons = conn.execute(
             "select * from courseplatform.lessons where course_id = %s order by lesson_number",
             (course_id,),
@@ -1531,12 +1516,7 @@ def admin_create_course_version_action(payload: dict[str, Any], *, runtime: Cata
     require_fields(payload, ["courseId"])
     course_id = str_value(payload.get("courseId"))
     with connection() as conn:
-        course = conn.execute(
-            "select * from courseplatform.courses where course_id = %s for update",
-            (course_id,),
-        ).fetchone()
-        if not course:
-            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
+        course = require_course(conn, admin_organization_id(admin), course_id, for_update=True)
         existing = conn.execute(
             "select * from courseplatform.course_versions where course_id = %s and status = 'DRAFT' for update",
             (course_id,),
@@ -1586,12 +1566,9 @@ def admin_refresh_course_version_draft_action(payload: dict[str, Any], *, runtim
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode ser atualizado pelo editor.")
         previous_snapshot = stored_course_version_snapshot(version)
@@ -1646,12 +1623,9 @@ def admin_edit_course_version_draft_action(payload: dict[str, Any], *, runtime: 
     _, admin = runtime.admin_context(payload, {"OWNER", "ADMIN"})
     runtime.require_fields(payload, ["courseVersionId", "operation", "changes"])
     with runtime.connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode ser editado.")
         expected_updated_at = str(payload.get("expectedUpdatedAt") or "").strip()
@@ -1726,15 +1700,10 @@ def admin_preview_course_version_action(payload: dict[str, Any], *, runtime: Cat
     public_course_version = runtime.public_course_version
     require_fields = runtime.require_fields
     success = runtime.success
-    admin_context(payload, {"OWNER", "ADMIN"})
+    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(conn, admin_organization_id(admin), payload["courseVersionId"])
         snapshot = stored_course_version_snapshot(version)
     validation = validate_course_version_snapshot(snapshot)
     response = {
@@ -1762,12 +1731,9 @@ def admin_approve_course_version_draft_action(payload: dict[str, Any], *, runtim
         maximum=2000,
     )
     with runtime.connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode receber aprovação institucional.")
         snapshot = stored_course_version_snapshot(version)
@@ -1844,12 +1810,9 @@ def admin_publish_course_version_action(payload: dict[str, Any], *, runtime: Cat
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas uma versão em rascunho pode ser publicada.")
         snapshot = stored_course_version_snapshot(version)
@@ -1927,22 +1890,26 @@ def admin_save_course_action(payload: dict[str, Any], *, runtime: CatalogRuntime
     success = runtime.success
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["title"])
+    organization_id = admin_organization_id(admin)
     course_id = str_value(payload.get("courseId")) or generate_id("COURSE")
     status = str_value(payload.get("status") or "ACTIVE").upper()
     with connection() as conn:
         row = conn.execute(
             """
             insert into courseplatform.courses
-              (course_id, course_code, title, description, total_hours, passing_score, status, created_at, updated_at)
-            values (%s, %s, %s, %s, %s, %s, %s, now(), now())
+              (course_id, organization_id, course_code, title, description, total_hours, passing_score, status,
+               created_at, updated_at)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, now(), now())
             on conflict (course_id) do update
             set course_code = excluded.course_code, title = excluded.title,
                 description = excluded.description, total_hours = excluded.total_hours,
                 passing_score = excluded.passing_score, status = excluded.status, updated_at = now()
+            where courseplatform.courses.organization_id = excluded.organization_id
             returning *
             """,
             (
                 course_id,
+                organization_id,
                 str_value(payload.get("courseCode") or course_id),
                 str_value(payload.get("title")),
                 str_value(payload.get("description")),
@@ -1951,6 +1918,8 @@ def admin_save_course_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 status,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "COURSE_SAVED", "COURSE", course_id)
         conn.commit()
     return success({"course": public_course(row)})
@@ -1999,7 +1968,12 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
     question_limit = int_value(payload.get("questionLimit"))
     if question_limit and not 1 <= question_limit <= 1000:
         raise ApiError("ASSESSMENT_QUESTION_LIMIT_INVALID", "A quantidade de questões deve estar entre 1 e 1000.")
+    organization_id = admin_organization_id(admin)
+    prerequisite_id = str_value(payload.get("prerequisiteLessonId")) or None
     with connection() as conn:
+        require_course(conn, organization_id, payload["courseId"])
+        if prerequisite_id:
+            require_lesson(conn, organization_id, prerequisite_id)
         row = conn.execute(
             """
             insert into courseplatform.lessons
@@ -2027,6 +2001,10 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 assessment_question_limit = excluded.assessment_question_limit,
                 status = excluded.status,
                 updated_at = now()
+            where exists (
+              select 1 from courseplatform.courses owner
+              where owner.course_id = courseplatform.lessons.course_id and owner.organization_id = %s
+            )
             returning *
             """,
             (
@@ -2040,7 +2018,7 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 float_value(payload.get("exerciseMinutes")),
                 float_value(payload.get("individualMinutes")),
                 float_value(payload.get("passingScore"), 60),
-                str_value(payload.get("prerequisiteLessonId")) or None,
+                prerequisite_id,
                 submission_duration,
                 release_mode,
                 show_correct_answers,
@@ -2051,8 +2029,11 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 randomization_mode,
                 question_limit or None,
                 status,
+                organization_id,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("LESSON_NOT_FOUND", "Módulo não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "LESSON_SAVED", "LESSON", lesson_id)
         conn.commit()
     return success({"lesson": public_lesson(row)})
@@ -2073,7 +2054,9 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["lessonId", "title"])
     content_id = str_value(payload.get("contentId")) or generate_id("CNT")
+    organization_id = admin_organization_id(admin)
     with connection() as conn:
+        require_lesson(conn, organization_id, payload["lessonId"])
         row = conn.execute(
             """
             insert into courseplatform.lesson_content
@@ -2085,6 +2068,11 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
                 section_type = excluded.section_type, title = excluded.title,
                 body_html = excluded.body_html, estimated_minutes = excluded.estimated_minutes,
                 is_required = excluded.is_required, status = excluded.status, updated_at = now()
+            where exists (
+              select 1 from courseplatform.lessons lesson
+              join courseplatform.courses owner on owner.course_id = lesson.course_id
+              where lesson.lesson_id = courseplatform.lesson_content.lesson_id and owner.organization_id = %s
+            )
             returning *
             """,
             (
@@ -2097,8 +2085,11 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
                 float_value(payload.get("estimatedMinutes")),
                 as_bool(payload.get("isRequired", True)),
                 str_value(payload.get("status") or "ACTIVE").upper(),
+                organization_id,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("LESSON_CONTENT_NOT_FOUND", "Conteúdo não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "LESSON_CONTENT_SAVED", "LESSON_CONTENT", content_id)
         conn.commit()
     return success({"content": public_content(row)})

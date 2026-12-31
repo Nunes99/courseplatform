@@ -5,10 +5,11 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ..contracts import ApiError, database_api_error, iso, success
-from ..db import EXPECTED_SCHEMA_VERSION, connection
+from ..db import connection
 from ..security import generate_id, generate_token, hash_secret, session_expiry
 
 
+M4_SCHEMA_VERSION = 20261013090000
 PLATFORM_OPERATOR_ROLES = frozenset(
     {"GLOBAL_OWNER", "PLATFORM_ADMIN", "SUPPORT", "AUDITOR"}
 )
@@ -263,7 +264,7 @@ def _require_m4_schema(conn) -> None:
     row = conn.execute(
         "select version from courseplatform.schema_versions where component = 'application'"
     ).fetchone()
-    if not row or int(row.get("version") or 0) < EXPECTED_SCHEMA_VERSION:
+    if not row or int(row.get("version") or 0) < M4_SCHEMA_VERSION:
         raise ApiError(
             "DATABASE_MIGRATION_REQUIRED",
             "A conclusão da M4 ainda não foi aplicada neste ambiente.",
@@ -519,7 +520,7 @@ def platform_dashboard(token: str) -> dict[str, Any]:
                 "select version from courseplatform.schema_versions where component = 'application'"
             ).fetchone()
             provisioning_enabled = bool(
-                schema_row and int(schema_row.get("version") or 0) >= EXPECTED_SCHEMA_VERSION
+                schema_row and int(schema_row.get("version") or 0) >= M4_SCHEMA_VERSION
             )
             organization_rows = conn.execute(
                 """

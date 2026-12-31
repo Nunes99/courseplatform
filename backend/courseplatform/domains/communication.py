@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 from ..contracts import ApiError
+from ..organization_scope import LEGACY_ORGANIZATION_ID, require_platform_configuration_access
 
 logger = logging.getLogger(__name__)
 
@@ -2574,6 +2575,8 @@ def admin_list_notifications_action(payload: dict[str, Any], *, runtime: Communi
     whatsapp_configuration = runtime.whatsapp_configuration
     session, _admin = admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"})
     organization_id = session["organization_id"]
+    # Os canais são partilhados: só a instituição inicial os configura e consulta.
+    manages_channels = organization_id == LEGACY_ORGANIZATION_ID
     prepare_notification_feature_schema()
     limit = cursor_page_limit(payload, default_limit=80, max_limit=200)
     query = str_value(payload.get("query")).lower()
@@ -2675,9 +2678,9 @@ def admin_list_notifications_action(payload: dict[str, Any], *, runtime: Communi
             "pushFailed": int(totals.get("push_failed") or 0),
             "pushSkipped": int(totals.get("push_skipped") or 0),
         },
-        "whatsappConfiguration": whatsapp_configuration(),
-        "emailConfiguration": email_configuration(),
-        "telegramConfiguration": telegram_configuration(),
+        "whatsappConfiguration": whatsapp_configuration() if manages_channels else {},
+        "emailConfiguration": email_configuration() if manages_channels else {},
+        "telegramConfiguration": telegram_configuration() if manages_channels else {},
         "pushConfiguration": web_push_configuration(),
         "notificationTemplates": notification_templates_payload(),
         "limit": limit,
@@ -2792,7 +2795,8 @@ def admin_save_notification_template_action(payload: dict[str, Any], *, runtime:
     prepare_notification_feature_schema = runtime.prepare_notification_feature_schema
     str_value = runtime.str_value
     success = runtime.success
-    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    session, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_platform_configuration_access(session["organization_id"])
     prepare_notification_feature_schema()
     source = payload.get("notificationTemplate") if isinstance(payload.get("notificationTemplate"), dict) else payload
     template_key = str_value(source.get("templateKey")).upper()
@@ -2869,7 +2873,8 @@ def admin_reset_notification_template_action(payload: dict[str, Any], *, runtime
     prepare_notification_feature_schema = runtime.prepare_notification_feature_schema
     str_value = runtime.str_value
     success = runtime.success
-    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    session, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_platform_configuration_access(session["organization_id"])
     prepare_notification_feature_schema()
     template_key = str_value(payload.get("templateKey")).upper()
     if template_key not in NOTIFICATION_TEMPLATE_DEFINITIONS:
@@ -2899,7 +2904,8 @@ def admin_save_whatsapp_configuration_action(payload: dict[str, Any], *, runtime
     success = runtime.success
     valid_whatsapp_platform_url = runtime.valid_whatsapp_platform_url
     whatsapp_configuration = runtime.whatsapp_configuration
-    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    session, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_platform_configuration_access(session["organization_id"])
     prepare_notification_feature_schema()
     settings = get_settings()
     configuration = payload.get("whatsappConfiguration")
@@ -3032,7 +3038,8 @@ def admin_save_email_configuration_action(payload: dict[str, Any], *, runtime: C
     str_value = runtime.str_value
     success = runtime.success
     valid_notification_host = runtime.valid_notification_host
-    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    session, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_platform_configuration_access(session["organization_id"])
     prepare_notification_feature_schema()
     settings = get_settings()
     configuration = payload.get("emailConfiguration")
@@ -3143,7 +3150,8 @@ def admin_save_telegram_configuration_action(payload: dict[str, Any], *, runtime
     success = runtime.success
     telegram_configuration = runtime.telegram_configuration
     valid_telegram_bot_token = runtime.valid_telegram_bot_token
-    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    session, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_platform_configuration_access(session["organization_id"])
     prepare_notification_feature_schema()
     settings = get_settings()
     configuration = payload.get("telegramConfiguration")
@@ -3280,6 +3288,8 @@ def admin_retry_notification_deliveries_action(payload: dict[str, Any], *, runti
                 "sent": 0, "failed": 1, "pending": 0,
                 "error": redact_notification_error(error),
             }
+    # Os canais são partilhados: só a instituição inicial os configura e consulta.
+    manages_channels = organization_id == LEGACY_ORGANIZATION_ID
     result = {
         key: sum(int(channel_result.get(key) or 0) for channel_result in deliveries.values())
         for key in ("sent", "failed", "pending")
@@ -3293,9 +3303,9 @@ def admin_retry_notification_deliveries_action(payload: dict[str, Any], *, runti
     return success({
         "delivery": result,
         "deliveries": deliveries,
-        "whatsappConfiguration": whatsapp_configuration(),
-        "emailConfiguration": email_configuration(),
-        "telegramConfiguration": telegram_configuration(),
+        "whatsappConfiguration": whatsapp_configuration() if manages_channels else {},
+        "emailConfiguration": email_configuration() if manages_channels else {},
+        "telegramConfiguration": telegram_configuration() if manages_channels else {},
         "pushConfiguration": web_push_configuration(),
     })
 
