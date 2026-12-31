@@ -285,8 +285,8 @@ class UnifiedIdentityStaffManagementTests(unittest.TestCase):
                     "student_id": params[1],
                     "full_name": params[2],
                     "email": params[3],
-                    "role": params[-2],
-                    "status": params[-1],
+                    "role": params[-3],
+                    "status": params[-2],
                 })
             return _Result()
 

@@ -4,6 +4,13 @@ from datetime import timezone
 from typing import Any
 
 from ..contracts import ApiError
+from ..organization_scope import (
+    require_active_students,
+    require_course,
+    require_group,
+    require_offering,
+    require_staff_member,
+)
 from ..reviewer_scopes import admin_from_context, admin_organization_id, reviewer_scope_predicate
 
 
@@ -515,13 +522,20 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
     capacity = int_value(payload.get("capacity")) if payload.get("capacity") not in (None, "") else None
     if capacity is not None and capacity <= 0:
         raise ApiError("INVALID_OFFERING_CAPACITY", "A capacidade deve ser superior a zero.")
+    organization_id = admin_organization_id(admin)
     offering_id = str_value(payload.get("offeringId")) or generate_id("COFF")
+    lead_admin_id = str_value(payload.get("leadAdminId")) or None
     rules = payload.get("rules") if isinstance(payload.get("rules"), dict) else {}
     with connection() as conn:
+        require_course(conn, organization_id, payload["courseId"])
         existing = conn.execute(
-            "select calendar_json from courseplatform.course_offerings where offering_id = %s",
+            "select offering_id from courseplatform.course_offerings where offering_id = %s",
             (offering_id,),
         ).fetchone()
+        if existing:
+            existing = require_offering(conn, organization_id, offering_id, for_update=True)
+        if lead_admin_id:
+            require_staff_member(conn, organization_id, lead_admin_id)
         if isinstance(payload.get("calendar"), list):
             calendar = normalize_academic_calendar(
                 payload.get("calendar"),
@@ -568,7 +582,7 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
                 offering_id, payload["courseId"], payload["courseVersionId"],
                 str_value(payload.get("offeringCode") or offering_id), str_value(payload.get("name")),
                 start_date, end_date, capacity, status,
-                str_value(payload.get("leadAdminId")) or None,
+                lead_admin_id,
                 json.dumps(rules, ensure_ascii=True, separators=(",", ":")),
                 json.dumps(calendar, ensure_ascii=True, separators=(",", ":")),
                 admin["admin_id"],
@@ -585,6 +599,7 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
 
 def admin_list_academic_calendar_action(payload: dict[str, Any], *, runtime: EnrollmentRuntime):
     admin = admin_from_context(runtime.admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"}))
+    organization_id = admin_organization_id(admin)
     course_id = runtime.str_value(payload.get("courseId"))
     offering_id = runtime.str_value(payload.get("offeringId"))
     scope_sql, scope_params = reviewer_scope_predicate(
@@ -600,12 +615,13 @@ def admin_list_academic_calendar_action(payload: dict[str, Any], *, runtime: Enr
         join courseplatform.courses c on c.course_id = o.course_id
         join courseplatform.course_versions v on v.course_version_id = o.course_version_id
         left join courseplatform.groups g on g.offering_id = o.offering_id
-        where (%s = '' or o.course_id = %s)
+        where c.organization_id = %s
+          and (%s = '' or o.course_id = %s)
           and (%s = '' or o.offering_id = %s)
           and ({scope_sql})
         order by o.start_date desc nulls last, o.offering_id
         """,
-        (course_id, course_id, offering_id, offering_id, *scope_params),
+        (organization_id, course_id, course_id, offering_id, offering_id, *scope_params),
     )
     events = []
     for row in rows:
@@ -635,12 +651,9 @@ def admin_save_academic_calendar_action(payload: dict[str, Any], *, runtime: Enr
     _, admin = runtime.admin_context(payload, {"OWNER", "ADMIN"})
     runtime.require_fields(payload, ["offeringId", "events"])
     with runtime.connection() as conn:
-        offering = conn.execute(
-            "select * from courseplatform.course_offerings where offering_id = %s for update",
-            (payload["offeringId"],),
-        ).fetchone()
-        if not offering:
-            raise ApiError("OFFERING_NOT_FOUND", "Edição/turma não encontrada.")
+        offering = require_offering(
+            conn, admin_organization_id(admin), payload["offeringId"], for_update=True
+        )
         events = normalize_academic_calendar(
             payload.get("events"),
             parse_datetime=runtime.parse_datetime,
@@ -684,12 +697,9 @@ def admin_enroll_students_in_offering_action(payload: dict[str, Any], *, runtime
         raise ApiError("EMPTY_ENROLLMENT_TARGET", "Selecione pelo menos um estudante.")
     group_id = str_value(payload.get("groupId")) or None
     with connection() as conn:
-        offering = conn.execute(
-            "select * from courseplatform.course_offerings where offering_id = %s for update",
-            (payload["offeringId"],),
-        ).fetchone()
-        if not offering:
-            raise ApiError("OFFERING_NOT_FOUND", "Edição/turma não encontrada.")
+        offering = require_offering(
+            conn, admin_organization_id(admin), payload["offeringId"], for_update=True
+        )
         if offering.get("status") not in {"OPEN", "ACTIVE"}:
             raise ApiError("OFFERING_NOT_OPEN", "A edição/turma não aceita novas matrículas.")
         if group_id:
@@ -699,6 +709,7 @@ def admin_enroll_students_in_offering_action(payload: dict[str, Any], *, runtime
             ).fetchone()
             if not group:
                 raise ApiError("GROUP_OFFERING_MISMATCH", "O grupo não pertence à edição selecionada.")
+        require_active_students(conn, admin_organization_id(admin), student_ids)
         enrollments = []
         for student_id in student_ids:
             student = conn.execute(
@@ -803,13 +814,18 @@ def admin_save_group_action(payload: dict[str, Any], *, runtime: EnrollmentRunti
     success = runtime.success
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseId", "name"])
+    organization_id = admin_organization_id(admin)
     group_id = str_value(payload.get("groupId")) or generate_id("GRP")
     student_ids = payload.get("studentIds") if isinstance(payload.get("studentIds"), list) else []
     with connection() as conn:
+        require_course(conn, organization_id, payload["courseId"])
         existing_group = conn.execute(
-            "select * from courseplatform.groups where group_id = %s",
+            "select group_id from courseplatform.groups where group_id = %s",
             (group_id,),
         ).fetchone()
+        if existing_group:
+            existing_group = require_group(conn, organization_id, group_id, for_update=True)
+        require_active_students(conn, organization_id, student_ids)
         offering = resolve_course_offering_with_conn(
             conn,
             payload["courseId"],
@@ -866,6 +882,7 @@ def admin_assign_students_to_group_action(payload: dict[str, Any], *, runtime: E
     success = runtime.success
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["groupId"])
+    organization_id = admin_organization_id(admin)
     student_ids = payload.get("studentIds") if isinstance(payload.get("studentIds"), list) else []
     with connection() as conn:
         group = conn.execute(
@@ -874,12 +891,14 @@ def admin_assign_students_to_group_action(payload: dict[str, Any], *, runtime: E
                    o.capacity, o.rules_json, o.calendar_json
             from courseplatform.groups g
             join courseplatform.course_offerings o on o.offering_id = g.offering_id
-            where g.group_id = %s
+            join courseplatform.courses c on c.course_id = g.course_id
+            where g.group_id = %s and c.organization_id = %s
             """,
-            (payload["groupId"],),
+            (payload["groupId"], organization_id),
         ).fetchone()
         if not group:
             raise ApiError("GROUP_NOT_FOUND", "Grupo não encontrado.")
+        require_active_students(conn, organization_id, student_ids)
         offering = {
             **group,
             "offering_id": group["offering_id"],

@@ -200,6 +200,11 @@ segura da role e repete as migrações idempotentes, preservando dados relaciona
 Também valida múltiplas edições do mesmo curso, imutabilidade de versões
 publicadas e vínculos históricos dos certificados. Não valida o serviço Supabase real.
 
+Com a mesma variável, `tests.test_institution_isolation_postgres` cria duas
+instituições e confirma, com sessões administrativas reais, que nenhuma lê ou
+altera dados da outra. O workflow `CI` executa ambos numa base PostgreSQL
+descartável do próprio job.
+
 ## Base existente
 
 O baseline foi introduzido depois de ambientes já estarem em funcionamento. Não

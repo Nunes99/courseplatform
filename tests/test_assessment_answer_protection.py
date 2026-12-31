@@ -256,7 +256,7 @@ class AssessmentAnswerProtectionTests(unittest.TestCase):
             yield CourseStructureConnection()
 
         with (
-            patch.object(actions, "admin_context", return_value=({}, {"admin_id": "R1", "role": "REVIEWER"})) as authorize,
+            patch.object(actions, "admin_context", return_value=({}, {"admin_id": "R1", "role": "REVIEWER", "active_organization_id": "ORG-A"})) as authorize,
             patch.object(actions, "connection", connect),
         ):
             data = actions.admin_course_structure({"courseId": "C1"})["data"]
