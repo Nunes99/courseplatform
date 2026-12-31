@@ -120,11 +120,13 @@ body { min-height: 100vh; display: flex; flex-direction: column; background: var
   .explore-filters, .public-course-aside { position: static; }
   .explore-filters { padding: 0 0 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .explore-filters.has-js { padding: 0 0 16px; }
+  .explore-filters.has-js .explore-filter-heading { gap: 0; }
   .explore-filters.has-js .explore-filter-heading .eyebrow, .explore-filters.has-js .explore-filter-heading h2 { display: none; }
-  .explore-filters.has-js .explore-filter-toggle { display: inline-flex; align-items: center; justify-content: center; width: 100%; }
+  .explore-filters.has-js .explore-filter-toggle { display: inline-flex; align-items: center; justify-content: flex-start; width: 100%; }
   .explore-filters.has-js:not(.is-open) form { display: none; }
   .explore-filters.has-js.is-open form { margin-top: 16px; }
   .explore-results, .institution-courses { padding: 0; }
+  .explore-results-head { align-items: flex-start; }
   .explore-entry { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 24px 0; }
   .explore-entry-side { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 0; border-left: 0; }
   .course-detail-layout { display: flex; flex-direction: column; }

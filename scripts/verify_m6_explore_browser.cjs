@@ -67,6 +67,9 @@ async function main() {
           top: getComputedStyle(element).borderTopWidth,
         }));
         assert.deepEqual(rowStyle, { radius: '0px', top: '0px' });
+        const [headLeft, titleLeft] = await page.evaluate(() => ['.explore-results-head', '#results-title']
+          .map(selector => document.querySelector(selector).getBoundingClientRect().left));
+        assert.equal(titleLeft, headLeft, 'Título dos resultados desalinhado no telemóvel');
       }
       assert.equal(await page.getByText('1 curso nesta página').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Página seguinte' }).count(), 1);
