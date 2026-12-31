@@ -5,6 +5,23 @@ const state = document.querySelector('#resultState');
 const list = document.querySelector('#resultList');
 const pages = document.querySelector('#resultPages');
 const fields = ['q', 'language', 'modality', 'minHours', 'maxHours', 'sort'];
+const filtersPanel = document.querySelector('.explore-filters');
+const filtersToggle = document.querySelector('#filtersToggle');
+filtersPanel.classList.add('has-js');
+const activeFilterCount = ['language', 'modality', 'minHours', 'maxHours'].filter(name => params.get(name)?.trim()).length;
+filtersToggle.textContent = `${activeFilterCount ? `Filtros (${activeFilterCount})` : 'Mostrar filtros'}`;
+filtersToggle.addEventListener('click', () => {
+  const isOpen = filtersPanel.classList.toggle('is-open');
+  filtersToggle.setAttribute('aria-expanded', String(isOpen));
+  filtersToggle.textContent = isOpen ? 'Ocultar filtros' : `${activeFilterCount ? `Filtros (${activeFilterCount})` : 'Mostrar filtros'}`;
+});
+filtersPanel.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !filtersPanel.classList.contains('is-open')) return;
+  filtersPanel.classList.remove('is-open');
+  filtersToggle.setAttribute('aria-expanded', 'false');
+  filtersToggle.textContent = activeFilterCount ? `Filtros (${activeFilterCount})` : 'Mostrar filtros';
+  filtersToggle.focus();
+});
 
 for (const name of fields) {
   const field = form.elements.namedItem(name);
@@ -14,6 +31,10 @@ for (const name of fields) {
 function renderEntry(entry) {
   const item = document.createElement('li');
   item.className = 'explore-entry';
+  const main = document.createElement('div');
+  main.className = 'explore-entry-main';
+  const side = document.createElement('div');
+  side.className = 'explore-entry-side';
   const institution = document.createElement('p');
   institution.className = 'explore-institution';
   if (entry.organizationSlug) {
@@ -23,9 +44,11 @@ function renderEntry(entry) {
     institution.append(institutionLink);
   } else institution.textContent = entry.organizationName || 'Instituição';
   const title = document.createElement('h3');
-  if (entry.organizationSlug && entry.slug) {
+  const courseHref = entry.organizationSlug && entry.slug
+    ? `/instituicoes/${encodeURIComponent(entry.organizationSlug)}/cursos/${encodeURIComponent(entry.slug)}` : '';
+  if (courseHref) {
     const courseLink = document.createElement('a');
-    courseLink.href = `/instituicoes/${encodeURIComponent(entry.organizationSlug)}/cursos/${encodeURIComponent(entry.slug)}`;
+    courseLink.href = courseHref;
     courseLink.textContent = entry.title || 'Curso';
     title.append(courseLink);
   } else title.textContent = entry.title || 'Curso';
@@ -37,7 +60,16 @@ function renderEntry(entry) {
   const details = [entry.modality, entry.language?.toUpperCase(),
     Number(entry.totalHours) > 0 ? `${Number(entry.totalHours)} horas` : ''].filter(Boolean);
   meta.textContent = details.join(' · ');
-  item.append(institution, title, description, meta);
+  main.append(institution, title, description);
+  if (details.length) side.append(meta);
+  if (courseHref) {
+    const action = document.createElement('a');
+    action.className = 'explore-entry-action';
+    action.href = courseHref;
+    action.textContent = 'Ver curso';
+    side.append(action);
+  }
+  item.append(main, side);
   return item;
 }
 

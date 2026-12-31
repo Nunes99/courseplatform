@@ -9,13 +9,13 @@ a { color: inherit; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .skip-link { position: absolute; top: -80px; left: 16px; z-index: 20; padding: 8px 12px; background: var(--surface); }
 .skip-link:focus { top: 8px; }
-.explore-header { background: #00365b; color: #fff8e4; }
+.explore-header { background: var(--header-bg); color: var(--text); }
 .explore-header-inner { max-width: 1320px; min-height: 64px; margin: auto; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .explore-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 700 16px Manrope, Inter, sans-serif; }
-.explore-brand-mark { width: 32px; height: 32px; display: grid; place-items: center; background: #eac78b; color: #00365b; border-radius: 6px; }
+.explore-brand-mark { width: 32px; height: 32px; display: grid; place-items: center; background: #00365b; color: #fff; border-radius: 6px; }
 .explore-header nav { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 500; }
 .explore-header nav a { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
-.explore-signin { padding: 0 16px; border: 1px solid rgba(255,248,228,.55); border-radius: 6px; }
+.explore-signin { padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; }
 .explore-shell { max-width: 1320px; margin: auto; padding: 40px 24px 64px; }
 .explore-intro { margin-bottom: 32px; }
 .eyebrow { margin: 0 0 8px; color: var(--accent-text); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -33,7 +33,7 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
 .explore-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .explore-hours > div { min-width: 0; display: grid; gap: 8px; }
 .explore-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
-.explore-filter-actions button, .explore-state button { min-height: 42px; padding: 8px 16px; border: 1px solid #00365b; border-radius: 6px; background: #00365b; color: #fff8e4; font-size: 14px; font-weight: 600; cursor: pointer; }
+.explore-filter-actions button, .explore-state button { min-height: 42px; padding: 8px 16px; border: 1px solid #00365b; border-radius: 6px; background: #00365b; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .explore-filter-actions a { display: inline-flex; min-height: 42px; align-items: center; padding: 0 8px; font-size: 14px; text-decoration: underline; }
 .explore-results { min-width: 0; }
 .explore-results-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
@@ -71,11 +71,11 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
 .public-course-section h2, .public-course-aside h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .public-course-section p, .public-course-aside p:not(.eyebrow) { max-width: 70ch; margin: 12px 0 0; color: var(--muted); white-space: pre-line; }
 .public-course-aside h2 { overflow-wrap: anywhere; }
-.public-course-cta { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 24px; padding: 8px 16px; border-radius: 6px; background: #00365b; color: #fff8e4; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
+.public-course-cta { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; margin-top: 24px; padding: 8px 16px; border-radius: 6px; background: #00365b; color: #fff; font-size: 14px; font-weight: 600; text-align: center; text-decoration: none; }
 .public-course-aside .public-course-note { font-size: 12px; }
-:root[data-theme="dark"] .public-course-cta { background: #eac78b; color: #00365b; }
+:root[data-theme="dark"] .public-course-cta { background: #82c8ff; color: #071f31; }
 :root[data-theme="dark"] .explore-header { background: #071f31; border-bottom: 1px solid var(--line); }
-:root[data-theme="dark"] .explore-filter-actions button, :root[data-theme="dark"] .explore-state button { background: #eac78b; border-color: #eac78b; color: #00365b; }
+:root[data-theme="dark"] .explore-filter-actions button, :root[data-theme="dark"] .explore-state button { background: #82c8ff; border-color: #82c8ff; color: #071f31; }
 @media (max-width: 760px) {
   .explore-header-inner { padding-inline: 16px; }
   .explore-shell { padding: 32px 16px 48px; }

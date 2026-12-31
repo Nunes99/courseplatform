@@ -464,7 +464,7 @@ input[type="search"] {
 
 .button:hover:not(:disabled) { transform: translateY(-1px); }
 .button:disabled { cursor: not-allowed; opacity: .58; }
-.button-primary { background: var(--primary); color: #fff8e4; }
+.button-primary { background: var(--primary); color: #fff; }
 :root[data-theme="dark"] .button-primary { color: #082033; }
 .button-primary:hover:not(:disabled) { background: var(--primary-dark); }
 .button-secondary { border: 1px solid var(--accent); background: transparent; color: var(--primary); }
@@ -12740,14 +12740,14 @@ body:has(.admin-layout) .admin-identity {
 :root[data-theme="dark"] .button-primary,
 :root[data-theme="dark"] body:has(.student-app-shell) .button-primary,
 :root[data-theme="dark"] body:has(.admin-layout) .button-primary {
-  border-color: #eac78b;
-  background: #eac78b;
+  border-color: #82c8ff;
+  background: #82c8ff;
   color: #06233f;
 }
 
 :root[data-theme="dark"] .button-primary:hover:not(:disabled) {
-  border-color: #fff0bf;
-  background: #fff0bf;
+  border-color: #b8e0ff;
+  background: #b8e0ff;
   color: #06233f;
 }
 
@@ -12756,7 +12756,7 @@ body:has(.admin-layout) .admin-identity {
 :root[data-theme="dark"] body:has(.student-app-shell) .button-secondary,
 :root[data-theme="dark"] body:has(.admin-layout) .button-secondary,
 :root[data-theme="dark"] .text-button {
-  border-color: rgba(234, 199, 139, .58);
+  border-color: rgba(130, 200, 255, .58);
   background: #143a52;
   color: #fffdf4;
 }
@@ -12764,7 +12764,7 @@ body:has(.admin-layout) .admin-identity {
 :root[data-theme="dark"] .button-secondary:hover:not(:disabled),
 :root[data-theme="dark"] .button-light:hover:not(:disabled),
 :root[data-theme="dark"] .text-button:hover:not(:disabled) {
-  border-color: #eac78b;
+  border-color: #82c8ff;
   background: #1b4963;
   color: #ffffff;
 }

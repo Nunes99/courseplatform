@@ -37,7 +37,7 @@ async function loadCourse() {
     showText('#courseSummary', entry.summary, '#courseSummary');
     showText('#courseDescription', entry.description, '#courseDescriptionSection');
     showText('#courseAudience', entry.audience, '#courseAudienceSection');
-    document.title = `${entry.title || 'Curso'} · CoursePlatform`;
+    document.title = `${entry.title || 'Curso'} · LMTWEB`;
     const institution = document.querySelector('#courseInstitution');
     institution.textContent = entry.organizationName || 'Instituição';
     institution.href = `/instituicoes/${encodeURIComponent(organizationSlug)}`;

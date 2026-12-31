@@ -72,13 +72,13 @@
   box-shadow: var(--shadow-soft);
 }
 
-.admin-review-focus { display: flex; flex-direction: column; align-items: flex-start; background: #00365b; color: #fff8e4; }
-.admin-review-focus .eyebrow { color: #eac78b; }
-.admin-review-focus h2 { margin: 0; color: #fff8e4; font: 600 22px/1.25 Manrope, Inter, sans-serif; }
-.admin-review-focus > strong { margin: 20px 0 4px; color: #fff8e4; font: 600 clamp(48px, 5vw, 64px)/1 Manrope, Inter, sans-serif; }
-.admin-review-focus > p:not(.eyebrow) { margin: 0 0 24px; color: rgba(255, 248, 228, .82); font-size: 14px; }
-body:has(.admin-layout) .admin-review-focus .button-primary { margin-top: auto; border-color: #eac78b; background: #eac78b; color: #00365b; }
-body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color: #fff0bf; background: #fff0bf; color: #00365b; }
+.admin-review-focus { display: flex; flex-direction: column; align-items: flex-start; background: #00365b; color: #fff; }
+.admin-review-focus .eyebrow { color: #a6d9ff; }
+.admin-review-focus h2 { margin: 0; color: #fff; font: 600 22px/1.25 Manrope, Inter, sans-serif; }
+.admin-review-focus > strong { margin: 20px 0 4px; color: #fff; font: 600 clamp(48px, 5vw, 64px)/1 Manrope, Inter, sans-serif; }
+.admin-review-focus > p:not(.eyebrow) { margin: 0 0 24px; color: rgba(255, 255, 255, .82); font-size: 14px; }
+body:has(.admin-layout) .admin-review-focus .button-primary { margin-top: auto; border-color: #fff; background: #fff; color: #00365b; }
+body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color: #d9eafb; background: #d9eafb; color: #00365b; }
 .admin-operations-focus { background: var(--surface); }
 .admin-operations-focus .platform-panel-heading { margin-bottom: 12px; }
 .admin-operations-focus .platform-panel-heading h2 { font-size: 20px; }
