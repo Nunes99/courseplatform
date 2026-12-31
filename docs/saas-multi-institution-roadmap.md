@@ -392,6 +392,15 @@ Testes de saída:
 
 ### M7 — Inscrição, candidatura e comercialização
 
+Regras acordadas em 31 de dezembro de 2026 para a primeira versão:
+
+- entram `OPEN`, `INVITE_ONLY` e `EXTERNAL`; `APPLICATION` fica para a segunda
+  entrega;
+- uma turma paga mostra o preço, mas não pode ter inscrição `OPEN` enquanto não
+  existir pagamento online.
+
+A política, o prazo e o preço pertencem à edição/turma, não ao curso.
+
 Entregas:
 
 - políticas `OPEN`, `APPLICATION`, `INVITE_ONLY` e `EXTERNAL`;
@@ -502,7 +511,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
 | M5 Publicação editorial | Concluída e publicada em produção (`d15f77a`): migração aditiva `20261014090000`, fluxo institucional, projeção pública, isolamento das leituras legadas, auditoria global e interface editorial; 508 testes e QA de navegador aprovados; health, cache, autorização e visibilidade pública confirmados |
 | M6 Agregador público | Planeada |
-| M7 Inscrição/comercialização | Não iniciada |
+| M7 Inscrição/comercialização | Em curso: regras da primeira versão acordadas e migração de dados `20261231040000` preparada, por aplicar em produção |
 | M8 Segundo tenant piloto | Bloqueada pelas fases anteriores |
 | M9 Transição da raiz/integrações | Futura |
 
