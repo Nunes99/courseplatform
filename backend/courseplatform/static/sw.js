@@ -11,11 +11,11 @@ self.addEventListener('activate', (event) => {
 function notificationTarget(rawUrl) {
   const value = String(rawUrl || '#/notifications');
   if (/^https?:\/\//i.test(value)) return value;
-  if (value.startsWith('#/')) return `${self.registration.scope}${value}`;
+  if (value.startsWith('#/')) return new URL(`entrar${value}`, self.registration.scope).href;
   try {
     return new URL(value, self.registration.scope).href;
   } catch {
-    return `${self.registration.scope}#/notifications`;
+    return new URL('entrar#/notifications', self.registration.scope).href;
   }
 }
 

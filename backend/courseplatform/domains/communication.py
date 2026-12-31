@@ -1272,7 +1272,7 @@ def dispatch_student_password_reset_action(reset_id: str, token: str, request_ba
         base_url = str_value(configuration.get("platformUrl")).rstrip("/")
         if not base_url.startswith(("https://", "http://")):
             raise RuntimeError("PLATFORM_URL is not configured for password recovery.")
-        action_url = f"{base_url}/#/reset-access?{urlencode({'token': token})}"
+        action_url = f"{base_url}/entrar#/reset-access?{urlencode({'token': token})}"
         send_email_notification(
             {
                 "recipient": row.get("email"),
@@ -1357,7 +1357,7 @@ def dispatch_student_account_verification_action(
         base_url = runtime.str_value(configuration.get("platformUrl")).rstrip("/")
         if not base_url.startswith(("https://", "http://")):
             raise RuntimeError("PLATFORM_URL is not configured for account verification.")
-        action_url = f"{base_url}/#/verify-account?{urlencode({'token': token})}"
+        action_url = f"{base_url}/entrar#/verify-account?{urlencode({'token': token})}"
         runtime.send_email_notification(
             {
                 "recipient": row.get("email"),

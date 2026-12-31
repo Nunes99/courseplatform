@@ -74,7 +74,7 @@ async function main() {
         return route.continue();
       });
       await page.addInitScript(base => { window.COURSE_PLATFORM_API_URL = `${base}/api/index`; }, base);
-      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'index.html'}`);
+      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'entrar.html'}`);
       await page.waitForFunction(() => Boolean(window.__qaOpen));
       await page.locator(panel === 'admin' ? '#adminLoginForm' : '#loginForm').waitFor();
       await page.evaluate(data => window.__qaOpen(data), { course, student });

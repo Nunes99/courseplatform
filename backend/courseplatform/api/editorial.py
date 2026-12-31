@@ -24,6 +24,11 @@ class CreateEntryRequest(StrictRequest):
     audience: str = Field(default="", max_length=300)
     language: str = Field(default="pt", max_length=16)
     modality: str = Field(default="", max_length=80)
+    area: str = Field(default="", max_length=40)
+    access_type: str = Field(default="", alias="accessType", max_length=16)
+    learning_outcomes: str = Field(default="", alias="learningOutcomes", max_length=2000)
+    included_materials: str = Field(default="", alias="includedMaterials", max_length=1000)
+    program_overview: str = Field(default="", alias="programOverview", max_length=3000)
 
 
 class UpdateEntryRequest(StrictRequest):
@@ -33,6 +38,11 @@ class UpdateEntryRequest(StrictRequest):
     audience: str | None = Field(default=None, max_length=300)
     language: str | None = Field(default=None, max_length=16)
     modality: str | None = Field(default=None, max_length=80)
+    area: str | None = Field(default=None, max_length=40)
+    access_type: str | None = Field(default=None, alias="accessType", max_length=16)
+    learning_outcomes: str | None = Field(default=None, alias="learningOutcomes", max_length=2000)
+    included_materials: str | None = Field(default=None, alias="includedMaterials", max_length=1000)
+    program_overview: str | None = Field(default=None, alias="programOverview", max_length=3000)
 
 
 class TransitionRequest(StrictRequest):

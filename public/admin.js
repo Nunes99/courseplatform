@@ -6695,7 +6695,20 @@ function showEditorialEntryDialog(entry = null) {
           </select></label>`}
         <label><span>Slug público</span><input name="slug" minlength="3" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required value="${escapeHtml(entry?.slug || '')}" placeholder="nome-do-curso"></label>
         <label><span>Resumo</span><textarea name="summary" maxlength="500" rows="3">${escapeHtml(entry?.draft?.summary || '')}</textarea></label>
+        <label><span>O que vai aprender</span><textarea name="learningOutcomes" maxlength="2000" rows="4" placeholder="Um objetivo por linha">${escapeHtml(entry?.draft?.learningOutcomes || '')}</textarea><small>Indique um resultado de aprendizagem por linha.</small></label>
+        <label><span>Este curso inclui</span><textarea name="includedMaterials" maxlength="1000" rows="3" placeholder="Um recurso por linha">${escapeHtml(entry?.draft?.includedMaterials || '')}</textarea><small>Indique apenas recursos realmente disponíveis.</small></label>
+        <label><span>Programa público</span><textarea name="programOverview" maxlength="3000" rows="5" placeholder="Módulo 1 | Breve descrição">${escapeHtml(entry?.draft?.programOverview || '')}</textarea><small>Um módulo por linha. Separe o título e a descrição com | se necessário.</small></label>
         <div class="editorial-form-grid">
+          <label><span>Área de formação</span><select name="area" required>
+            <option value="">Selecione uma área</option>
+            ${['Logística', 'Energia', 'Gestão', 'Idiomas', 'Tecnologia', 'Saúde'].map((area) => `<option value="${area}" ${entry?.draft?.area === area ? 'selected' : ''}>${area}</option>`).join('')}
+          </select></label>
+          <label><span>Condição de inscrição</span><select name="accessType" required>
+            <option value="">Selecione uma condição</option>
+            <option value="FREE" ${entry?.draft?.accessType === 'FREE' ? 'selected' : ''}>Gratuita</option>
+            <option value="PAID" ${entry?.draft?.accessType === 'PAID' ? 'selected' : ''}>Paga</option>
+            <option value="INVITE" ${entry?.draft?.accessType === 'INVITE' ? 'selected' : ''}>Por convite</option>
+          </select></label>
           <label><span>Público-alvo</span><input name="audience" maxlength="300" value="${escapeHtml(entry?.draft?.audience || '')}"></label>
           <label><span>Modalidade</span><input name="modality" maxlength="80" value="${escapeHtml(entry?.draft?.modality || '')}"></label>
           <label><span>Idioma</span><input name="language" maxlength="16" value="${escapeHtml(entry?.draft?.language || 'pt')}"></label>
@@ -6769,6 +6782,9 @@ async function showEditorialPreview(entryId, triggerButton = null) {
           <div><dt>Instituição</dt><dd>${escapeHtml(preview.organizationName || '')}</dd></div>
           <div><dt>Endereço</dt><dd>${escapeHtml(preview.organizationSlug || '')}/${escapeHtml(preview.slug || '')}</dd></div>
           <div><dt>Resumo</dt><dd>${escapeHtml(preview.summary || '—')}</dd></div>
+          <div><dt>O que vai aprender</dt><dd>${escapeHtml(preview.learningOutcomes || '—')}</dd></div>
+          <div><dt>Este curso inclui</dt><dd>${escapeHtml(preview.includedMaterials || '—')}</dd></div>
+          <div><dt>Programa público</dt><dd>${escapeHtml(preview.programOverview || '—')}</dd></div>
           <div><dt>Público-alvo</dt><dd>${escapeHtml(preview.audience || '—')}</dd></div>
           <div><dt>Modalidade</dt><dd>${escapeHtml(preview.modality || '—')}</dd></div>
           <div><dt>Idioma</dt><dd>${escapeHtml(preview.language || 'pt')}</dd></div>
@@ -8549,6 +8565,7 @@ function showCourseOfferingDialog(offeringId = '') {
         <div class="course-form-grid">
           <label><span>Início</span><input type="date" name="startDate" value="${escapeHtml(dateInputValue(existing.startDate))}"></label>
           <label><span>Fim</span><input type="date" name="endDate" value="${escapeHtml(dateInputValue(existing.endDate))}"></label>
+          <label><span>Inscrições até</span><input type="date" name="registrationDeadline" value="${escapeHtml(dateInputValue(existing.rules?.registrationDeadline))}"></label>
           <label>
             <span>Estado</span>
             <select name="status">
@@ -8556,6 +8573,7 @@ function showCourseOfferingDialog(offeringId = '') {
             </select>
           </label>
         </div>
+        <label><input type="checkbox" name="publicEnrollment" ${existing.rules?.publicEnrollment ? 'checked' : ''}><span>Permitir matrícula pública imediata em cursos gratuitos</span></label>
         <div class="dialog-actions">
           <button class="button button-secondary" type="button" data-cancel-dialog>Cancelar</button>
           <button class="button button-primary" type="submit" ${versions.length ? '' : 'disabled'}>Guardar edição</button>
@@ -8576,6 +8594,13 @@ function showCourseOfferingDialog(offeringId = '') {
     const button = form.querySelector('button[type="submit"]');
     const values = Object.fromEntries(new FormData(form));
     values.capacity = values.capacity ? Number(values.capacity) : null;
+    values.rules = {
+      ...(existing.rules || {}),
+      publicEnrollment: form.elements.publicEnrollment.checked,
+      registrationDeadline: values.registrationDeadline ? `${values.registrationDeadline}T23:59:59Z` : null,
+    };
+    delete values.publicEnrollment;
+    delete values.registrationDeadline;
     setBusy(button, true, 'A guardar...');
     try {
       await api.adminSaveCourseOffering(values);

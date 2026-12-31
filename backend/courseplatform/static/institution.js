@@ -43,9 +43,14 @@ function renderInstitution(institution) {
   } else logo.textContent = institution.displayName.slice(0, 1).toUpperCase();
 }
 
-function renderEntry(entry) {
+function renderEntry(entry, index) {
   const item = document.createElement('li');
   item.className = 'explore-entry';
+  item.dataset.art = String(index % 4);
+  const art = document.createElement('div');
+  art.className = 'explore-entry-art';
+  art.setAttribute('aria-hidden', 'true');
+  art.innerHTML = '<span></span><span></span><span></span>';
   const main = document.createElement('div');
   main.className = 'explore-entry-main';
   const side = document.createElement('div');
@@ -70,7 +75,7 @@ function renderEntry(entry) {
   main.append(heading, summary);
   if (meta.textContent) side.append(meta);
   side.append(action);
-  item.append(main, side);
+  item.append(art, main, side);
   return item;
 }
 

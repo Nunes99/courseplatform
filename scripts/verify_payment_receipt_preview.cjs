@@ -47,7 +47,7 @@ async function main() {
       window.COURSE_PLATFORM_API_URL = `${origin}/api/index`;
       localStorage.setItem('courseSessionToken', 'qa-student-session');
     }, base);
-    await page.goto(`${base}/index.html`);
+    await page.goto(`${base}/entrar.html`);
     await page.waitForFunction(() => Boolean(window.__qaOpenPayment));
     await page.evaluate(() => window.__qaOpenPayment());
 

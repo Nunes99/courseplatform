@@ -143,8 +143,8 @@ async def course_page(organization_slug: str, entry_slug: str):
         '<a id="courseInstitution" href="/explorar"></a>':
             f'<a id="courseInstitution" href="/instituicoes/{organization_slug}">'
             f'{html.escape(str(entry.get("organizationName") or "Instituição"))}</a>',
-        '<a id="courseLogin" class="public-course-cta" href="/">':
-            f'<a id="courseLogin" class="public-course-cta" href="/?{html.escape(urlencode({"returnTo": path}), quote=True)}">',
+        '<a id="courseLogin" class="public-course-cta" href="/entrar">':
+            f'<a id="courseLogin" class="public-course-cta" href="/entrar?{html.escape(urlencode({"returnTo": path}), quote=True)}">',
     }
     for element_id, css_class, value in (("courseSummary", "public-course-summary", entry.get("summary")),
                                          ("courseDescription", "", entry.get("description")),

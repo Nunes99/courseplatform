@@ -6,8 +6,10 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.courseplatform.app import app
+from backend.courseplatform import actions
 from backend.courseplatform.contracts import ApiError
 from backend.courseplatform.domains import catalog, editorial
+from backend.courseplatform.api.editorial import CreateEntryRequest, UpdateEntryRequest
 
 
 class EditorialContractTests(unittest.TestCase):
@@ -23,7 +25,9 @@ class EditorialContractTests(unittest.TestCase):
 
     def test_public_snapshot_has_no_internal_ids_or_lesson_content(self):
         snapshot = editorial.public_snapshot(
-            {"slug": "curso-teste", "draft_json": {"summary": "Resumo", "language": "pt"}},
+            {"slug": "curso-teste", "draft_json": {"summary": "Resumo", "language": "pt",
+                                                 "learningOutcomes": "Planear operações",
+                                                 "programOverview": "Módulo 1 | Introdução"}},
             {"title": "Curso", "course_id": "COURSE-SECRET", "email": "private@example.test"},
             {"version_number": 2, "title": "Versão", "description": "Descrição", "total_hours": 12,
              "content_snapshot_json": {"lessons": [{"answers": ["segredo"]}]}},
@@ -31,9 +35,87 @@ class EditorialContractTests(unittest.TestCase):
         )
         self.assertEqual("Versão", snapshot["title"])
         self.assertEqual("Resumo", snapshot["summary"])
+        self.assertEqual("Planear operações", snapshot["learningOutcomes"])
+        self.assertEqual("Módulo 1 | Introdução", snapshot["programOverview"])
         self.assertNotIn("COURSE-SECRET", str(snapshot))
         self.assertNotIn("secret@example.test", str(snapshot))
         self.assertNotIn("lessons", str(snapshot))
+
+    def test_public_editorial_area_and_access_are_validated(self):
+        create = CreateEntryRequest.model_validate({"courseId": "COURSE-A", "courseVersionId": "VERSION-A",
+                                                    "slug": "curso-a", "area": "Logística", "accessType": "FREE"})
+        update = UpdateEntryRequest.model_validate({"expectedUpdatedAt": "2026-01-01",
+                                                    "area": "Gestão", "accessType": "PAID"})
+        self.assertEqual("Logística", create.action_payload()["area"])
+        self.assertEqual("FREE", create.action_payload()["accessType"])
+        self.assertEqual("PAID", update.action_payload()["accessType"])
+        self.assertEqual("Módulo 1", CreateEntryRequest.model_validate({
+            "courseId": "COURSE-A", "courseVersionId": "VERSION-A", "slug": "curso-a",
+            "programOverview": "Módulo 1"}).action_payload()["programOverview"])
+        self.assertEqual("Logística", editorial._draft({"area": "Logística"})["area"])
+        self.assertEqual("FREE", editorial._draft({"accessType": "FREE"})["accessType"])
+        for field in ({"area": "Outro"}, {"accessType": "UNPAID"}):
+            with self.assertRaises(ApiError):
+                editorial._draft(field)
+        for field in ({"area": "Outro"}, {"access_type": "UNPAID"}, {"start_month": "2026-99"}):
+            with self.assertRaises(ApiError):
+                editorial.search_public_entries(**field)
+
+    def test_paid_course_cannot_use_free_enrollment_endpoint(self):
+        class FakeResult:
+            def __init__(self, value):
+                self.value = value
+
+            def fetchone(self):
+                return self.value
+
+        class FakeConnection:
+            def execute(self, query, params=()):
+                if "schema_versions" in query:
+                    return FakeResult({"version": editorial.EDITORIAL_VERSION})
+                return FakeResult({"course_id": "COURSE-A", "course_version_id": "VERSION-A",
+                                   "organization_id": "ORG-A", "published_snapshot_json": {"accessType": "PAID"}})
+
+        @contextmanager
+        def fake_connection():
+            yield FakeConnection()
+
+        with patch.object(editorial, "connection", fake_connection), patch.object(
+            actions, "student_context_with_conn", return_value=(
+                {"organization_id": "ORG-A"}, {"student_id": "STUDENT-A", "email_verified_at": "2026-01-01"}
+            )
+        ):
+            with self.assertRaises(ApiError) as error:
+                editorial.enroll_free_entry("token", "instituicao", "curso-a", "OFFER-A")
+        self.assertEqual("PUBLIC_ENROLLMENT_UNAVAILABLE", error.exception.code)
+
+    def test_cross_institution_enrollment_needs_confirmation(self):
+        class FakeResult:
+            def __init__(self, value):
+                self.value = value
+
+            def fetchone(self):
+                return self.value
+
+        class FakeConnection:
+            def execute(self, query, params=()):
+                if "schema_versions" in query:
+                    return FakeResult({"version": editorial.EDITORIAL_VERSION})
+                return FakeResult({"course_id": "COURSE-B", "course_version_id": "VERSION-B",
+                                   "organization_id": "ORG-B", "published_snapshot_json": {"accessType": "FREE"}})
+
+        @contextmanager
+        def fake_connection():
+            yield FakeConnection()
+
+        with patch.object(editorial, "connection", fake_connection), patch.object(
+            actions, "student_context_with_conn", return_value=(
+                {"organization_id": "ORG-A"}, {"student_id": "STUDENT-A", "email_verified_at": "2026-01-01"}
+            )
+        ):
+            with self.assertRaises(ApiError) as error:
+                editorial.enroll_free_entry("token", "instituicao-b", "curso-b", "OFFER-B")
+        self.assertEqual("ORGANIZATION_ASSOCIATION_CONFIRMATION_REQUIRED", error.exception.code)
 
     def test_editorial_routes_are_typed_and_separate_from_public_catalog(self):
         paths = TestClient(app).get("/openapi.json").json()["paths"]
@@ -41,7 +123,19 @@ class EditorialContractTests(unittest.TestCase):
         self.assertIn("/api/v1/admin/catalog-entries/{entry_id}/preview", paths)
         self.assertIn("/api/v1/admin/catalog-entries/{entry_id}/transitions", paths)
         self.assertIn("/api/v1/catalog/entries", paths)
+        self.assertIn("/api/v1/catalog/areas", paths)
+        self.assertIn("/api/v1/catalog/institutions/{organization_slug}/entries/{entry_slug}/enroll", paths)
         self.assertIn("/api/v1/catalog/institutions/{organization_slug}/entries/{entry_slug}", paths)
+
+    def test_public_home_and_login_have_distinct_routes(self):
+        client = TestClient(app)
+        home = client.get("/")
+        login = client.get("/entrar")
+        self.assertEqual(200, home.status_code)
+        self.assertEqual(200, login.status_code)
+        self.assertIn("Encontre o curso certo", home.text)
+        self.assertIn('id="app"', login.text)
+        self.assertNotIn('id="app"', home.text)
 
     def test_public_page_is_cacheable_but_revalidated_after_withdrawal(self):
         client = TestClient(app)
@@ -148,7 +242,7 @@ class EditorialContractTests(unittest.TestCase):
         }) as search:
             response = client.get("/api/v1/catalog/entries?q=curso&language=pt&minHours=2&sort=relevance")
         self.assertEqual(200, response.status_code)
-        search.assert_called_once_with(24, "", "", "curso", "pt", "", 2.0, None, "relevance")
+        search.assert_called_once_with(24, "", "", "curso", "pt", "", "", "", "", 2.0, None, "relevance")
 
     def test_editorial_write_requires_admin_session_and_valid_transition(self):
         client = TestClient(app)

@@ -251,6 +251,11 @@ async function initialize() {
 function showCatalogReturnLink() {
   const returnTo = new URLSearchParams(location.search).get('returnTo') || '';
   if (!/^\/instituicoes\/[a-z0-9]+(?:-[a-z0-9]+)*\/cursos\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(returnTo)) return;
+  const enrollOffering = new URLSearchParams(location.search).get('enrollOffering') || '';
+  if (enrollOffering && /^[A-Za-z0-9_-]{1,128}$/.test(enrollOffering) && api?.hasStudentSession()) {
+    location.replace(`${returnTo}?${new URLSearchParams({ enroll: enrollOffering })}`);
+    return;
+  }
   root.querySelector('.catalog-return-banner')?.remove();
   const banner = document.createElement('div');
   banner.className = 'catalog-return-banner';
@@ -833,53 +838,38 @@ function renderLogin() {
   root.innerHTML = `
     <section class="auth-shell">
       <div class="auth-card auth-card-modern">
-        <div class="auth-card-accent">
-          <img src="${iconUrl('graduation-cap', goldIcon)}" alt="">
-          <span>Portal académico</span>
-        </div>
-
-        <div class="auth-brand-row">
-          ${brandSymbolTemplate('brand-mark')}
-          <div>
-            <p class="eyebrow">LMTWEBNAIRS Summer School</p>
-            <h1>Área do estudante</h1>
-          </div>
-        </div>
-
-        <p class="auth-description">
-          Entre na área do participante para acompanhar aulas, exercícios e avaliações num ambiente simples e bem organizado.
-        </p>
-
-        <div class="auth-feature-list" aria-label="Recursos da plataforma">
-          <span><img src="${iconUrl('open-book', blueIcon)}" alt=""> Aulas</span>
-          <span><img src="${iconUrl('task-completed', blueIcon)}" alt=""> Atividades</span>
-          <span><img src="${iconUrl('certificate', blueIcon)}" alt=""> Certificado</span>
-        </div>
+        <h1>Entrar na LMTWEB</h1>
+        <p class="auth-description">Uma só conta para todas as instituições.</p>
 
         <form id="loginForm" class="form-stack">
           <label>
             <span>Email</span>
             <input type="email" name="email" autocomplete="email" required
-              placeholder="estudante@email.com">
+              placeholder="nome@exemplo.com">
           </label>
           <label>
-            <span>Palavra-passe de acesso</span>
+            <span>Palavra-passe</span>
             <input type="password" name="accessCode" autocomplete="current-password"
-              required placeholder="Introduza a sua palavra-passe">
+              required>
           </label>
-          <button class="button button-primary button-block" type="submit">
-            Entrar na plataforma
-          </button>
           <button class="text-button login-recovery-link" type="button" id="recoverAccessButton">
-            Esqueci a palavra-passe de acesso
+            Esqueci-me da palavra-passe
           </button>
-          <button class="button button-secondary button-block" type="button" id="createAccountButton">
-            Criar uma conta
-          </button>
+          <button class="button button-primary button-block" type="submit">Entrar e continuar</button>
         </form>
-
+        <p class="auth-register-prompt">Ainda não tem conta? <button class="text-button" type="button" id="createAccountButton">Criar conta</button></p>
         <div id="loginError" class="form-message form-message-error" hidden></div>
       </div>
+      <aside class="auth-context" aria-label="Curso que estava a consultar">
+        <div class="auth-context-art" aria-hidden="true"><svg viewBox="0 0 400 240" fill="none"><path d="M38 205 114 116 176 163 242 74 308 124 380 36" stroke="#80c7ff" stroke-width="12" stroke-linecap="round" stroke-dasharray="3 18"/><circle cx="38" cy="205" r="19" fill="#80c7ff"/><circle cx="114" cy="116" r="19" fill="#80c7ff"/><circle cx="176" cy="163" r="19" fill="#80c7ff"/><circle cx="242" cy="74" r="19" fill="#80c7ff"/><circle cx="308" cy="124" r="19" fill="#80c7ff"/><circle cx="380" cy="36" r="19" fill="#80c7ff"/></svg></div>
+        <div class="auth-context-body">
+          <p>Está a consultar</p>
+          <h2 id="authContextTitle">Cursos de várias instituições</h2>
+          <p id="authContextInstitution">Encontre a formação certa para si.</p>
+          <dl><div><dt>Modalidade</dt><dd id="authContextModality">Consulte o catálogo</dd></div><div><dt>Carga horária</dt><dd id="authContextHours">Por curso</dd></div></dl>
+          <p id="authContextNote">Depois de entrar, pode acompanhar os seus cursos e atividades.</p>
+        </div>
+      </aside>
     </section>
   `;
 
@@ -889,7 +879,25 @@ function renderLogin() {
     showStudentRecoveryDialog(email);
   });
   document.querySelector('#createAccountButton').addEventListener('click', showStudentRegistrationDialog);
+  loadAuthContext();
   reportHeight();
+}
+
+async function loadAuthContext() {
+  const returnTo = new URLSearchParams(location.search).get('returnTo') || '';
+  const match = /^\/instituicoes\/([a-z0-9]+(?:-[a-z0-9]+)*)\/cursos\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(returnTo);
+  if (!match) return;
+  try {
+    const response = await fetch(`/api/v1/catalog/institutions/${encodeURIComponent(match[1])}/entries/${encodeURIComponent(match[2])}`);
+    const payload = await response.json();
+    if (!response.ok || !payload.success || !payload.data?.entry || !root.querySelector('.auth-context')) return;
+    const entry = payload.data.entry;
+    root.querySelector('#authContextTitle').textContent = entry.title || 'Curso';
+    root.querySelector('#authContextInstitution').textContent = entry.organizationName || 'Instituição';
+    root.querySelector('#authContextModality').textContent = entry.modality || 'A confirmar';
+    root.querySelector('#authContextHours').textContent = Number(entry.totalHours) > 0 ? `${Number(entry.totalHours)} horas` : 'A confirmar';
+    root.querySelector('#authContextNote').textContent = 'Depois de entrar, pode voltar diretamente a este curso.';
+  } catch { /* O acesso mantém-se disponível mesmo que o catálogo esteja indisponível. */ }
 }
 
 function showStudentRegistrationDialog() {

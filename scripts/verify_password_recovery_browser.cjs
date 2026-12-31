@@ -96,7 +96,7 @@ async function configurePage(page) {
           : { mediaConfig: { logoUrl: '', videos: [] } };
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data }) });
     }
-    const pathname = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+    const pathname = decodeURIComponent(url.pathname === '/' ? '/entrar.html' : url.pathname);
     const localPath = path.resolve(publicRoot, `.${pathname}`);
     if (!localPath.startsWith(`${publicRoot}${path.sep}`)) {
       return route.fulfill({ status: 404, body: 'Not found' });
@@ -141,8 +141,8 @@ async function main() {
     });
     const desktop = await context.newPage();
     const desktopFailures = await configurePage(desktop);
-    await desktop.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
-    await desktop.getByRole('button', { name: 'Criar uma conta' }).click();
+    await desktop.goto(`${base}/entrar.html`, { waitUntil: 'domcontentloaded' });
+    await desktop.getByRole('button', { name: 'Criar conta' }).click();
     const registrationDialog = desktop.getByRole('dialog', { name: 'Criar conta' });
     await registrationDialog.waitFor();
     await registrationDialog.locator('[name="fullName"]').fill('Synthetic Student');
@@ -155,7 +155,7 @@ async function main() {
     await assertViewport(desktop);
     await registrationDialog.locator('[data-cancel-registration]').click();
 
-    await desktop.getByRole('button', { name: 'Esqueci a palavra-passe de acesso' }).click();
+    await desktop.getByRole('button', { name: 'Esqueci-me da palavra-passe' }).click();
     const requestDialog = desktop.getByRole('dialog', { name: 'Recuperar palavra-passe de acesso' });
     await requestDialog.waitFor();
     assert.equal(await requestDialog.locator('input[name="publicStudentId"]').count(), 0);
@@ -168,14 +168,14 @@ async function main() {
     await desktop.keyboard.press('Escape');
     await requestDialog.waitFor({ state: 'detached' });
 
-    await desktop.goto(`${base}/index.html#/verify-account?token=synthetic-verification-token`, { waitUntil: 'commit' });
+    await desktop.goto(`${base}/entrar.html#/verify-account?token=synthetic-verification-token`, { waitUntil: 'commit' });
     const verificationDialog = desktop.getByRole('dialog', { name: 'A confirmar o cadastro' });
     await verificationDialog.waitFor();
     assert.ok(!desktop.url().includes('synthetic-verification-token'), 'verification token remained in browser URL');
     await verificationDialog.getByText('A sua conta está ativa').waitFor();
     await verificationDialog.getByRole('button', { name: 'Continuar para o login' }).click();
 
-    await desktop.goto(`${base}/index.html#/reset-access?token=synthetic-one-time-token`, { waitUntil: 'commit' });
+    await desktop.goto(`${base}/entrar.html#/reset-access?token=synthetic-one-time-token`, { waitUntil: 'commit' });
     const resetDialog = desktop.getByRole('dialog', { name: 'Definir nova palavra-passe' });
     await resetDialog.waitFor();
     assert.ok(!desktop.url().includes('synthetic-one-time-token'), 'token remained in browser URL');
@@ -189,8 +189,8 @@ async function main() {
     assert.deepEqual(desktopFailures, []);
 
     await desktop.setViewportSize({ width: 390, height: 844 });
-    await desktop.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
-    await desktop.getByRole('button', { name: 'Criar uma conta' }).click();
+    await desktop.goto(`${base}/entrar.html`, { waitUntil: 'domcontentloaded' });
+    await desktop.getByRole('button', { name: 'Criar conta' }).click();
     const mobileRegistrationDialog = desktop.getByRole('dialog', { name: 'Criar conta' });
     await mobileRegistrationDialog.waitFor();
     assert.equal(await mobileRegistrationDialog.locator('[name="fullName"]:focus').count(), 1, 'registration focus did not enter the dialog');
