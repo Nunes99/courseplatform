@@ -382,6 +382,15 @@ class InstitutionIsolationTests(unittest.TestCase):
         set_status("CANCELLED")
         self.assertEqual(enrollment_id, self._enroll("A", "STU-A"))
         self.assertEqual((1, "ACTIVE"), (courses(), member()))
+        # Reativar noutro grupo não devolve o acesso ao grupo anterior.
+        self.conn.execute(
+            "insert into courseplatform.groups (group_id, group_code, name, course_id, offering_id) "
+            "values ('GROUP-A2', 'G-A2', 'Grupo A2', 'COURSE-A', 'OFFERING-A')")
+        set_status("CANCELLED")
+        self._enroll("A", "STU-A", groupId="GROUP-A2")
+        self.assertEqual([("GROUP-A", "INACTIVE"), ("GROUP-A2", "ACTIVE")], [tuple(row) for row in self.conn.execute(
+            "select group_id, status from courseplatform.group_members where student_id = 'STU-A' order by group_id"
+        ).fetchall()])
         self.conn.execute(
             "update courseplatform.enrollments set status = 'COMPLETED' where enrollment_id = %s", (enrollment_id,))
         self._denied("ENROLLMENT_NOT_CANCELLABLE", set_status, "CANCELLED")
@@ -389,7 +398,7 @@ class InstitutionIsolationTests(unittest.TestCase):
         self.assertEqual((1, 2), (structure["enrollmentCount"], structure["enrollmentRecordCount"]))
         trail = [row[0] for row in self.conn.execute(
             "select action from courseplatform.audit_log where entity_id = %s order by created_at", (enrollment_id,)).fetchall()]
-        self.assertEqual(["ENROLLMENT_CANCELLED", "ENROLLMENT_REACTIVATED", "ENROLLMENT_CANCELLED"], trail)
+        self.assertEqual(["ENROLLMENT_CANCELLED", "ENROLLMENT_REACTIVATED", "ENROLLMENT_CANCELLED", "ENROLLMENT_CANCELLED"], trail)
 
     def test_cancelled_enrollment_cannot_start_or_continue_an_attempt(self):
         enrollment_id = self._enroll("A", "STU-A")

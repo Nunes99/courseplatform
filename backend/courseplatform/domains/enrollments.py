@@ -152,18 +152,22 @@ def require_offering_vacancy(conn, offering: dict[str, Any], *, int_value) -> No
 
 
 def reactivate_enrollment_with_conn(
-    conn, enrollment: dict[str, Any], offering: dict[str, Any], *, int_value
+    conn, enrollment: dict[str, Any], offering: dict[str, Any], group_id: str | None = None, *, int_value
 ) -> dict[str, Any]:
-    """Repõe uma matrícula cancelada, com o progresso e o grupo que já tinha."""
+    """Repõe uma matrícula cancelada com o progresso que tinha.
+
+    Volta ao grupo anterior, salvo se for indicado outro; nesse caso o anterior
+    continua inativo, para não manter o acesso à sala desse grupo.
+    """
     require_offering_vacancy(conn, offering, int_value=int_value)
     row = conn.execute(
         """
         update courseplatform.enrollments
-        set status = 'ACTIVE', updated_at = now()
+        set status = 'ACTIVE', group_id = coalesce(%s, group_id), updated_at = now()
         where enrollment_id = %s
         returning *
         """,
-        (enrollment["enrollment_id"],),
+        (group_id, enrollment["enrollment_id"]),
     ).fetchone()
     conn.execute(
         """
@@ -416,7 +420,9 @@ def ensure_offering_enrollment_with_conn_action(
                     "ENROLLMENT_CANCELLED",
                     "Um dos estudantes tem a matrícula cancelada nesta edição/turma. Reative-a primeiro.",
                 )
-            enrollment = reactivate_enrollment_with_conn(conn, enrollment, offering, int_value=int_value)
+            enrollment = reactivate_enrollment_with_conn(
+                conn, enrollment, offering, group_id, int_value=int_value
+            )
         if group_id and enrollment.get("group_id") != group_id:
             enrollment = conn.execute(
                 """
