@@ -450,7 +450,7 @@ class M4ManagementGuardTests(unittest.TestCase):
     def test_platform_page_is_a_separate_static_entrypoint(self):
         response = self.client.get("/platform")
         self.assertEqual(200, response.status_code)
-        self.assertIn("Administração global", response.text)
+        self.assertIn("Operação da plataforma", response.text)
         self.assertIn("platform.js", response.text)
 
     def test_completion_routes_are_typed_and_independent(self):

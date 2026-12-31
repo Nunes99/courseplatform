@@ -26,7 +26,7 @@ function safeImageUrl(value) {
 
 function renderInstitution(institution) {
   title.textContent = institution.displayName;
-  document.title = `${institution.displayName} · CoursePlatform`;
+  document.title = `${institution.displayName} · LMTWEB`;
   for (const [element, value] of [[headline, institution.headline], [description, institution.description]]) {
     element.textContent = value || '';
     element.hidden = !value;
@@ -46,9 +46,14 @@ function renderInstitution(institution) {
 function renderEntry(entry) {
   const item = document.createElement('li');
   item.className = 'explore-entry';
+  const main = document.createElement('div');
+  main.className = 'explore-entry-main';
+  const side = document.createElement('div');
+  side.className = 'explore-entry-side';
   const heading = document.createElement('h3');
   const link = document.createElement('a');
-  link.href = `/instituicoes/${encodeURIComponent(slug)}/cursos/${encodeURIComponent(entry.slug)}`;
+  const courseHref = `/instituicoes/${encodeURIComponent(slug)}/cursos/${encodeURIComponent(entry.slug)}`;
+  link.href = courseHref;
   link.textContent = entry.title || 'Curso';
   heading.append(link);
   const summary = document.createElement('p');
@@ -58,7 +63,14 @@ function renderEntry(entry) {
   meta.className = 'explore-meta';
   meta.textContent = [entry.modality, entry.language?.toUpperCase(),
     Number(entry.totalHours) > 0 ? `${Number(entry.totalHours)} horas` : ''].filter(Boolean).join(' · ');
-  item.append(heading, summary, meta);
+  const action = document.createElement('a');
+  action.className = 'explore-entry-action';
+  action.href = courseHref;
+  action.textContent = 'Ver curso';
+  main.append(heading, summary);
+  if (meta.textContent) side.append(meta);
+  side.append(action);
+  item.append(main, side);
   return item;
 }
 

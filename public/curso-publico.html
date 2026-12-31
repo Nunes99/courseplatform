@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#00365B">
   <meta name="robots" content="noindex, nofollow">
-  <title>Curso · CoursePlatform</title>
+  <title>Curso · LMTWEB</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
@@ -17,17 +17,22 @@
 <body>
   <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
   <header class="explore-header"><div class="explore-header-inner">
-    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">C</span><span class="explore-brand-copy"><strong>CoursePlatform</strong><small>Catálogo de formação</small></span></a>
+    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">L</span><span class="explore-brand-copy"><strong>LMTWEB</strong><small>Catálogo de formação</small></span></a>
     <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a href="/instituicoes">Instituições</a><a class="explore-signin" href="/">Entrar</a></nav>
   </div></header>
   <main id="conteudo" class="explore-shell">
     <a id="backToInstitution" class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao catálogo</a>
     <div id="courseState" class="explore-state" role="status">A carregar o curso publicado…</div>
     <article id="courseContent" class="public-course" hidden>
-      <div class="public-course-main">
+      <header class="course-masthead">
         <p class="eyebrow">Curso publicado</p>
         <h1 id="courseTitle"></h1>
         <p id="courseSummary" class="public-course-summary" hidden></p>
+        <p class="course-provider">Formação de <a id="courseInstitution" href="/explorar"></a></p>
+      </header>
+      <div class="course-detail-layout">
+      <div class="public-course-main">
+        <h2 class="course-facts-heading">Informações essenciais</h2>
         <div id="courseFacts" class="public-course-facts" aria-label="Informações do curso"></div>
         <section id="courseDescriptionSection" class="public-course-section" hidden>
           <h2>Sobre o curso</h2><p id="courseDescription"></p>
@@ -37,14 +42,15 @@
         </section>
       </div>
       <aside class="public-course-aside" aria-labelledby="institution-heading">
-        <p class="eyebrow">Instituição responsável</p>
-        <h2 id="institution-heading"><a id="courseInstitution" href="/explorar"></a></h2>
-        <p>Consulte as informações da instituição para saber mais sobre a formação.</p>
+        <p class="eyebrow">Próximo passo</p>
+        <h2 id="institution-heading">Como participar</h2>
+        <p>Consulte as condições publicadas pela instituição antes de entrar.</p>
         <a id="courseLogin" class="public-course-cta" href="/">Entrar na plataforma</a>
         <p class="public-course-note">A inscrição online ainda não está disponível nesta página.</p>
       </aside>
+      </div>
     </article>
   </main>
-  <footer class="explore-footer"><span>CoursePlatform</span><span>Informações da versão publicada pela instituição.</span></footer>
+  <footer class="explore-footer"><span>LMTWEB</span><span>Informações da versão publicada pela instituição.</span></footer>
 </body>
 </html>

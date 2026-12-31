@@ -1,0 +1,102 @@
+/* Structural dashboard layouts shared by student and institutional administration. */
+.student-learning-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, .75fr);
+  gap: var(--grid-gap);
+  align-items: stretch;
+}
+
+.student-next-step,
+.student-progress-panel {
+  min-width: 0;
+  padding: clamp(20px, 2.4vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.student-next-step { display: flex; flex-direction: column; gap: 24px; }
+.student-next-step-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.student-next-step-head > div { min-width: 0; }
+.student-next-step-head .student-welcome { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.student-next-step-head .student-course-title { max-width: 34ch; margin: 0 0 8px; font-size: clamp(23px, 2.2vw, 28px); line-height: 1.25; overflow-wrap: anywhere; }
+.student-next-step-head p:last-child { max-width: 55ch; margin: 0; color: var(--muted); font-size: 15px; }
+.student-next-step-head > .status-pill { flex: none; }
+.student-next-lesson { min-width: 0; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.student-next-lesson > span { color: var(--accent-text); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.student-next-lesson h2 { max-width: 38ch; margin: 8px 0; color: var(--text); font-size: clamp(24px, 2.5vw, 32px); line-height: 1.25; overflow-wrap: anywhere; }
+.student-next-lesson p { max-width: 68ch; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.student-next-step-footer { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.student-next-step-footer .button { min-height: 44px; }
+.student-progress-panel { display: flex; flex-direction: column; }
+.student-progress-panel > strong { color: var(--text); font: 600 clamp(38px, 4vw, 52px)/1.1 Manrope, Inter, sans-serif; }
+.student-progress-panel .progress-track { margin-top: 16px; }
+.student-progress-panel dl { display: grid; gap: 0; margin: 22px 0; }
+.student-progress-panel dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.student-progress-panel dt { color: var(--muted); font-size: 13px; }
+.student-progress-panel dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.student-progress-panel .button { align-self: flex-start; margin-top: auto; }
+.student-priority-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.student-priority-grid .priority-card { min-width: 0; }
+.student-priority-grid .priority-card strong { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .student-learning-workspace { grid-template-columns: minmax(0, 1fr); }
+  .student-priority-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .student-next-step-head { flex-wrap: wrap; }
+  .student-next-lesson { padding: 20px; }
+  .student-next-step-footer { display: grid; }
+  .student-next-step-footer .button { width: 100%; }
+  .student-priority-grid { grid-template-columns: minmax(0, 1fr); }
+  .student-progress-panel .button { width: 100%; }
+}
+
+/* Institutional administration: the action queue precedes the metrics. */
+.admin-command-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, .75fr) minmax(0, 1.25fr);
+  gap: var(--grid-gap);
+  margin-bottom: 0;
+}
+
+.admin-review-focus,
+.admin-operations-focus {
+  min-width: 0;
+  padding: clamp(20px, 2.2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+
+.admin-review-focus { display: flex; flex-direction: column; align-items: flex-start; background: #00365b; color: #fff; }
+.admin-review-focus .eyebrow { color: #a6d9ff; }
+.admin-review-focus h2 { margin: 0; color: #fff; font: 600 22px/1.25 Manrope, Inter, sans-serif; }
+.admin-review-focus > strong { margin: 20px 0 4px; color: #fff; font: 600 clamp(48px, 5vw, 64px)/1 Manrope, Inter, sans-serif; }
+.admin-review-focus > p:not(.eyebrow) { margin: 0 0 24px; color: rgba(255, 255, 255, .82); font-size: 14px; }
+body:has(.admin-layout) .admin-review-focus .button-primary { margin-top: auto; border-color: #fff; background: #fff; color: #00365b; }
+body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color: #d9eafb; background: #d9eafb; color: #00365b; }
+.admin-operations-focus { background: var(--surface); }
+.admin-operations-focus .platform-panel-heading { margin-bottom: 12px; }
+.admin-operations-focus .platform-panel-heading h2 { font-size: 20px; }
+.admin-operations-focus ul { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.admin-operations-focus li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.admin-operations-focus li > span { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.admin-operations-focus li strong { display: grid; width: 36px; min-width: 36px; height: 30px; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-soft); color: var(--text); font-size: 13px; }
+.admin-operations-focus li b { color: var(--text); font-size: 13px; font-weight: 600; }
+.admin-operations-focus li small { max-width: 34ch; color: var(--muted); font-size: 12px; text-align: right; }
+.platform-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.platform-stat-grid .platform-stat-card small { overflow: visible; text-overflow: clip; white-space: normal; }
+
+@media (max-width: 950px) {
+  .admin-command-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .admin-review-focus .button-primary { width: 100%; }
+  .admin-operations-focus li { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .admin-operations-focus li small { max-width: none; padding-left: 46px; text-align: left; }
+}

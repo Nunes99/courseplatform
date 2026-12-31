@@ -58,7 +58,7 @@ function renderEntry() {
   root.innerHTML = `
     <div class="auth-shell">
       <section class="auth-panel" aria-labelledby="platformLoginTitle">
-        <div class="brand"><span class="brand-mark">CP</span><div><strong>CoursePlatform</strong><small>Administração global</small></div></div>
+        <div class="brand"><span class="brand-mark">L</span><div><strong>LMTWEB</strong><small>Operação da plataforma</small></div></div>
         <p class="eyebrow">Acesso restrito</p>
         <h1 id="platformLoginTitle">Operações da plataforma</h1>
         <p>Área independente da administração académica de cada instituição.</p>
@@ -162,7 +162,7 @@ function renderDashboard(data) {
   root.innerHTML = `
     <div class="platform-shell">
       <aside class="platform-sidebar">
-        <div class="brand"><span class="brand-mark">CP</span><div><strong>CoursePlatform</strong><small>Administração global</small></div></div>
+        <div class="brand"><span class="brand-mark">L</span><div><strong>LMTWEB</strong><small>Operação da plataforma</small></div></div>
         <p class="nav-label">Plataforma</p>
         <nav class="platform-nav" aria-label="Administração global">
           <a href="#overview" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Visão geral</span></a>

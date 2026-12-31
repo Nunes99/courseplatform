@@ -1589,7 +1589,6 @@ async function renderDashboard(view = 'overview') {
 
   const totalLessons = dashboard.lessons.length;
   const approvedLessons = dashboard.lessons.filter((item) => moduleEvaluationStatus(item.progress, item.activeAttempt) === 'APPROVED').length;
-  const activeLessons = dashboard.lessons.filter((item) => moduleContentAccessStatus(item.progress) === 'AVAILABLE').length;
   const videos = videoGallery();
   const totalHoursLabel = dashboard.course.totalHours ? `${dashboard.course.totalHours} horas` : 'Carga horária por definir';
   const nextLessonItem = dashboard.lessons.find((item) => (
@@ -1652,180 +1651,43 @@ async function renderDashboard(view = 'overview') {
     }
   };
 
-  root.innerHTML = studentAppShell(view, `
-    <section class="dashboard-hero">
-      <div class="hero-copy">
-        <p class="eyebrow">${escapeHtml(platformYear)}</p>
-        <h1 class="hero-greeting">${escapeHtml(greeting)}</h1>
-        <p>
-          Ambiente digital para acompanhar conteúdos, exercícios e avaliações do programa.
-        </p>
-        <div class="hero-meta">
-          <span>Programa: ${escapeHtml(dashboard.course.title)}</span>
-          <span>${escapeHtml(dashboard.course.courseCode)}</span>
-          <span>${dashboard.course.totalHours} horas</span>
-        </div>
-        <div class="hero-actions">
-          <a class="button button-light" href="${escapeHtml(config.institutionalUrl)}" target="_blank" rel="noopener">
-            Página do evento
-          </a>
-          <a class="button button-secondary" href="#/certifications">
-            Minhas certificações
-          </a>
-        </div>
-      </div>
-
-      <div class="progress-summary">
-        <strong>${dashboard.enrollment.progressPercent}%</strong>
-        <span>Progresso</span>
-        <div class="progress-track">
-          <span style="width:${dashboard.enrollment.progressPercent}%"></span>
-        </div>
-        ${certificateButton}
-      </div>
-    </section>
-
-    <section class="student-courses-panel" aria-label="Cursos disponíveis">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Meus cursos</p>
-          <h2>Cursos disponíveis para si</h2>
-        </div>
-      </div>
-      <div class="student-course-list">
-        ${state.myCourses.length ? state.myCourses.map(studentCourseCardTemplate).join('') : `
-          <div class="video-empty">Ainda não existem cursos associados ao seu perfil.</div>
-        `}
-      </div>
-    </section>
-
-    <section class="dashboard-insights" aria-label="Resumo do percurso">
-      <article class="insight-card">
-        <img src="${iconUrl('checked-checkbox', goldIcon)}" alt="">
-        <div>
-          <span>Aulas aprovadas</span>
-          <strong>${approvedLessons}/${totalLessons}</strong>
-        </div>
-      </article>
-      <article class="insight-card">
-        <img src="${iconUrl('classroom', goldIcon)}" alt="">
-        <div>
-          <span>Aulas disponíveis</span>
-          <strong>${activeLessons}</strong>
-        </div>
-      </article>
-      <article class="insight-card">
-        <img src="${iconUrl('time', goldIcon)}" alt="">
-        <div>
-          <span>Carga horária</span>
-          <strong>${dashboard.course.totalHours}h</strong>
-        </div>
-      </article>
-    </section>
-
-    <section class="student-submission-panel" aria-label="Submissões do estudante">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Submissões</p>
-          <h2>Trabalhos e atividades</h2>
-        </div>
-      </div>
-      <div class="student-status-list">
-        ${dashboard.lessons.length ? dashboard.lessons.map(studentSubmissionRowTemplate).join('') : `
-          <div class="video-empty">Ainda não existem atividades associadas ao curso.</div>
-        `}
-      </div>
-    </section>
-
-    <section class="student-grade-panel" aria-label="Notas e feedback">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Notas e feedback</p>
-          <h2>Desempenho por módulo</h2>
-        </div>
-      </div>
-      <div class="student-status-list">
-        ${dashboard.lessons.length ? dashboard.lessons.map(studentGradeRowTemplate).join('') : `
-          <div class="video-empty">Ainda não existem notas para apresentar.</div>
-        `}
-      </div>
-    </section>
-
-    <section class="video-panel" aria-label="Galeria de vídeos">
-      <div class="video-panel-copy">
-        <p class="eyebrow">Galeria</p>
-        <h2>Vídeos da Summer School</h2>
-        <p>Assista aos vídeos de apoio adicionados pela administração.</p>
-      </div>
-
-      <div class="video-gallery ${videos.length ? '' : 'is-empty'}">
-        ${videos.length
-          ? videos.map(videoCardTemplate).join('')
-          : '<div class="video-empty">Ainda não existem vídeos publicados.</div>'}
-      </div>
-    </section>
-
-    <section class="section-heading lesson-section-heading">
-      <div>
-        <p class="eyebrow">Percurso formativo</p>
-        <h2>Aulas da Summer School</h2>
-      </div>
-      <span class="course-hours">${dashboard.course.totalHours} horas</span>
-    </section>
-
-    <div class="lesson-grid">
-      ${dashboard.lessons.map(lessonCardTemplate).join('')}
-    </div>
-
-    <section class="information-panel">
-      <h3>Como funciona a plataforma</h3>
-      <div class="information-grid">
-        <div><strong>1.</strong><span>Consulte os materiais da aula.</span></div>
-        <div><strong>2.</strong><span>Inicie a atividade prática.</span></div>
-        <div><strong>3.</strong><span>Responda e carregue evidências.</span></div>
-        <div><strong>4.</strong><span>Acompanhe a avaliação.</span></div>
-      </div>
-    </section>
-  `, pageMeta[view] || pageMeta.overview);
-
   const overviewContent = `
-    <section class="dashboard-hero">
-      <div class="hero-copy">
-        <p class="eyebrow">${escapeHtml(platformYear)}</p>
-        <h1 class="hero-greeting">${escapeHtml(greeting)}</h1>
-        <p>Ambiente digital para acompanhar conteúdos, exercícios e avaliações do programa.</p>
-        <div class="hero-meta">
-          <span>Programa: ${escapeHtml(dashboard.course.title)}</span>
-          <span>${escapeHtml(dashboard.course.courseCode)}</span>
-          <span>${escapeHtml(totalHoursLabel)}</span>
+    <section class="student-learning-workspace" aria-label="Curso em andamento">
+      <article class="student-next-step">
+        <div class="student-next-step-head">
+          <div>
+            <p class="eyebrow">O seu percurso · ${escapeHtml(platformYear)}</p>
+            <p class="student-welcome">${escapeHtml(greeting)}</p>
+            <h1 class="student-course-title">${escapeHtml(dashboard.course.title)}</h1>
+            <p>${escapeHtml(dashboard.course.courseCode)} · ${escapeHtml(totalHoursLabel)}</p>
+          </div>
+          <span class="status-pill ${statusClass(dashboard.enrollment.status)}">${escapeHtml(statusLabel(dashboard.enrollment.status))}</span>
         </div>
-        <div class="hero-actions">
-          ${nextLessonItem ? `
-            <button class="button button-primary" type="button"
-              data-open-lesson="${escapeHtml(nextLessonItem.lesson?.lessonId || '')}">
-              Continuar a estudar
-            </button>
-          ` : ''}
+        <div class="student-next-lesson">
+          <span>Próxima aula</span>
+          <h2>${escapeHtml(nextLessonItem?.lesson?.title || 'Sem aula disponível neste momento')}</h2>
+          <p>${escapeHtml(nextLessonItem?.lesson?.summary || 'Consulte os módulos para acompanhar o seu percurso.')}</p>
+        </div>
+        <div class="student-next-step-footer">
+          ${nextLessonItem ? `<button class="button button-primary" type="button" data-open-lesson="${escapeHtml(nextLessonItem.lesson?.lessonId || '')}">Continuar a estudar</button>` : '<a class="button button-primary" href="#/lessons">Ver módulos</a>'}
           <a class="button button-secondary" href="${escapeHtml(config.institutionalUrl)}" target="_blank" rel="noopener">Página do evento</a>
         </div>
-      </div>
-      <div class="progress-summary">
+      </article>
+      <aside class="student-progress-panel" aria-label="Progresso do curso">
+        <p class="eyebrow">Progresso geral</p>
         <strong>${dashboard.enrollment.progressPercent}%</strong>
-        <span>Progresso</span>
-        <div class="progress-track">
+        <div class="progress-track" role="progressbar" aria-label="Progresso do curso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${dashboard.enrollment.progressPercent}">
           <span style="width:${dashboard.enrollment.progressPercent}%"></span>
         </div>
+        <dl>
+          <div><dt>Aulas aprovadas</dt><dd>${approvedLessons}/${totalLessons}</dd></div>
+          <div><dt>Carga horária</dt><dd>${escapeHtml(totalHoursLabel)}</dd></div>
+          <div><dt>Código</dt><dd>${escapeHtml(dashboard.course.courseCode)}</dd></div>
+        </dl>
         ${certificateButton}
-      </div>
+      </aside>
     </section>
-    <section class="dashboard-insights student-priority-grid" aria-label="Próximos passos do percurso">
-      <article class="insight-card priority-card">
-        <img src="${iconUrl('play-circle', goldIcon)}" alt="">
-        <div>
-          <span>Próxima aula</span>
-          <strong>${escapeHtml(nextLessonItem?.lesson?.title || 'Percurso concluído')}</strong>
-        </div>
-      </article>
+    <section class="dashboard-insights student-priority-grid" aria-label="Prazos e acompanhamento">
       <article class="insight-card priority-card">
         <img src="${iconUrl('calendar-days', goldIcon)}" alt="">
         <div><span>Próximo prazo</span><strong>${escapeHtml(nextDeadlineLabel)}</strong></div>

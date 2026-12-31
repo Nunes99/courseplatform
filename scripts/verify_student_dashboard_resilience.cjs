@@ -79,6 +79,7 @@ async function configurePage(page) {
     const locationUrl = message.location().url || '';
     const external = locationUrl && new URL(locationUrl).origin !== baseOrigin;
     const expectedFallback = locationUrl && [
+      '/api/v1/auth/students/sessions',
       '/api/v1/students/me/home',
       '/favicon.ico',
     ].includes(new URL(locationUrl).pathname);
@@ -144,12 +145,15 @@ async function validateViewport(browser, viewport) {
   await page.getByLabel('Palavra-passe de acesso').fill('synthetic-password');
   await page.getByRole('button', { name: 'Entrar na plataforma' }).click();
   try {
-    await page.getByRole('heading', { name: /Synthetic Student/ }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: 'Curso de validação', exact: true }).waitFor({ timeout: 10000 });
   } catch (error) {
     const bodyText = await page.locator('body').innerText();
     throw new Error(`${error.message}\nEstado da página:\n${bodyText}\nErros:\n${failures.join('\n')}`);
   }
-  await page.getByText('Programa: Curso de validação', { exact: true }).waitFor();
+  await page.locator('.student-welcome').getByText(/Synthetic Student/).waitFor();
+  await page.getByRole('heading', { name: 'Sem aula disponível neste momento' }).waitFor();
+  await page.getByRole('link', { name: 'Ver módulos' }).waitFor();
+  assert.equal(await page.getByRole('progressbar', { name: 'Progresso do curso' }).getAttribute('aria-valuenow'), '0');
   await page.getByText('Sem prazo futuro', { exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.matches('.student-topbar h1'));
   assert.equal(await page.locator('.student-nav a[href="#/"]').getAttribute('aria-current'), 'page');
