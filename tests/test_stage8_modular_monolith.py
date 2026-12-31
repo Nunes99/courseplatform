@@ -30,7 +30,7 @@ class BackendModuleBoundaryTests(unittest.TestCase):
             set(DOMAIN_ACTION_BINDINGS),
         )
         action_names = [name for bindings in DOMAIN_ACTION_BINDINGS.values() for name, _ in bindings]
-        self.assertEqual(136, len(action_names))
+        self.assertEqual(137, len(action_names))
         self.assertEqual(len(action_names), len(set(action_names)))
         self.assertEqual(set(action_names), set(actions.ACTIONS))
         self.assertTrue(all(callable(handler) for handler in actions.ACTIONS.values()))
@@ -220,6 +220,7 @@ class BackendModuleBoundaryTests(unittest.TestCase):
             "admin_list_groups": "admin_list_groups_action",
             "admin_save_course_offering": "admin_save_course_offering_action",
             "admin_enroll_students_in_offering": "admin_enroll_students_in_offering_action",
+            "admin_set_enrollment_status": "admin_set_enrollment_status_action",
             "admin_list_course_reconciliation_issues": "admin_list_course_reconciliation_issues_action",
             "admin_save_group": "admin_save_group_action",
             "admin_assign_students_to_group": "admin_assign_students_to_group_action",

@@ -35,6 +35,11 @@ const structure = {
   lessons: []
 };
 
+const enrollment = {
+  enrollmentId: 'ENR-QA', courseId: course.courseId, courseTitle: course.title, courseCode: course.courseCode,
+  offeringId: 'OFF-1', offeringName: 'Edição de setembro de 2026', status: 'ACTIVE', progressPercent: 40
+};
+
 async function main() {
   const output = path.join(root, 'tmp/ui/course-editions');
   await fs.mkdir(output, { recursive: true });
@@ -114,6 +119,13 @@ async function main() {
             })
           });
         }
+        if (payload.action === 'adminGetStudentDetails' || payload.action === 'adminSetEnrollmentStatus') {
+          if (payload.action === 'adminSetEnrollmentStatus') enrollment.status = payload.status;
+          return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: {
+            student: { studentId: 'STU-QA', fullName: 'Estudante QA', email: 'qa@example.test', status: 'ACTIVE' },
+            enrollments: [enrollment], enrollment
+          } }) });
+        }
         if (payload.action === 'adminListQuestionBank') {
           return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { questions: [{
             bankQuestionId: 'QBANK-1', questionCode: 'QA-Q-001', courseId: course.courseId,
@@ -141,6 +153,7 @@ async function main() {
       if (url.pathname === '/admin.js') {
         const source = await fs.readFile(path.join(root, 'public/admin.js'), 'utf8');
         const hook = `
+          window.__qaStudentDetails = showStudentDetailsV2;
           window.__qaCourseEditions = (courseStructure) => {
             sessionStorage.setItem('courseAdminToken', 'qa');
             state.admin = { adminId: 'ADM-QA', fullName: 'Administrador QA', role: 'OWNER' };
@@ -303,6 +316,55 @@ async function main() {
     assert.ok(dialogGeometry.left >= 0 && dialogGeometry.right <= dialogGeometry.viewport, 'mobile dialog outside viewport');
     assert.ok(dialogGeometry.scrollWidth <= dialogGeometry.clientWidth, 'mobile dialog horizontal overflow');
     await page.screenshot({ path: path.join(output, 'mobile-dialog.png'), fullPage: true });
+
+    const form = page.locator('#courseOfferingForm');
+    const amount = form.locator('[name="priceAmount"]');
+    const external = form.locator('[name="externalEnrollmentUrl"]');
+    const openPolicy = form.locator('[name="enrollmentPolicy"] option[value="OPEN"]');
+    assert.equal(await amount.isVisible(), false, 'price amount must stay hidden until the price is paid');
+    assert.equal(await openPolicy.evaluate((node) => node.disabled), true, 'open enrollment requires a free offering');
+    await form.locator('[name="priceKind"]').selectOption('FREE');
+    await form.locator('[name="enrollmentPolicy"]').selectOption('OPEN');
+    await form.locator('[name="priceKind"]').selectOption('PAID');
+    assert.equal(await form.evaluate((node) => node.checkValidity()), false, 'paid offering cannot keep open enrollment');
+    await form.locator('[name="enrollmentPolicy"]').selectOption('EXTERNAL');
+    await amount.fill('2500');
+    await external.fill('https://inscricoes.example.test/curso');
+    await form.locator('[name="enrollmentClosesAt"]').fill('2027-01-09T23:59');
+    await form.locator('[name="publicVisible"]').check();
+    for (const [label, width, height] of [['mobile', 390, 844], ['desktop', 1440, 1000]]) {
+      await page.setViewportSize({ width, height });
+      const rules = await page.locator('.offering-enrollment-rules').evaluate((node) => ({
+        scrollWidth: node.scrollWidth, clientWidth: node.clientWidth
+      }));
+      assert.ok(rules.scrollWidth <= rules.clientWidth, `${label}: enrollment rules horizontal overflow`);
+      await page.locator('.offering-enrollment-rules').screenshot({ path: path.join(output, `${label}-enrollment-rules.png`) });
+    }
+    const saveRequest = page.waitForRequest((request) =>
+      request.method() === 'POST' && request.postDataJSON()?.action === 'adminSaveCourseOffering');
+    await form.getByRole('button', { name: 'Guardar edição' }).click();
+    const saved = (await saveRequest).postDataJSON();
+    assert.deepEqual(
+      [saved.priceKind, saved.priceAmount, saved.priceCurrency, saved.enrollmentPolicy, saved.externalEnrollmentUrl,
+        saved.enrollmentOpensAt, saved.enrollmentClosesAt, saved.publicVisible],
+      ['PAID', '2500', 'MZN', 'EXTERNAL', 'https://inscricoes.example.test/curso',
+        null, '2027-01-09T23:59:00+02:00', true]
+    );
+
+    await form.waitFor({ state: 'detached' });
+    await page.evaluate(() => {
+      document.querySelectorAll('.dialog-overlay').forEach((node) => node.remove());
+      window.__qaStudentDetails('STU-QA');
+    });
+    const card = page.locator('.student-detail-dialog .student-enrollment-card');
+    await card.getByRole('button', { name: 'Cancelar matrícula' }).click();
+    await card.getByText('Cancelada', { exact: true }).waitFor();
+    for (const [label, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await card.screenshot({ path: path.join(output, `${label}-enrollment-card.png`) });
+    }
+    await card.getByRole('button', { name: 'Reativar matrícula' }).click();
+    await card.getByText('Ativo', { exact: true }).waitFor();
 
     assert.deepEqual(errors, []);
     console.log('Course versions and offerings passed desktop/mobile layout, fixed navigation and dialog validation.');

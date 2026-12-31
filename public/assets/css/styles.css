@@ -3829,6 +3829,38 @@ input[type="search"] {
   grid-column: 1 / -1;
 }
 
+.offering-enrollment-rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.offering-enrollment-rules .empty-note {
+  margin: 0;
+}
+
+.offering-enrollment-rules input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+
+.offering-enrollment-rules .offering-window-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.offering-enrollment-rules .checkbox-line {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.offering-enrollment-rules legend,
 .access-control-form legend {
   padding: 0 7px;
   color: var(--muted);

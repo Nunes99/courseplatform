@@ -1,9 +1,12 @@
 import json
+import re
 from dataclasses import dataclass
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any
+from urllib.parse import urlsplit
 
-from ..contracts import ApiError
+from ..contracts import ApiError, as_bool, parse_datetime, str_value
 from ..organization_scope import (
     require_active_students,
     require_course,
@@ -18,6 +21,7 @@ ACTION_BINDINGS = (
     ("getMyCourses", "my_courses"),
     ("adminSaveCourseOffering", "admin_save_course_offering"),
     ("adminEnrollStudentsInOffering", "admin_enroll_students_in_offering"),
+    ("adminSetEnrollmentStatus", "admin_set_enrollment_status"),
     ("adminListCourseReconciliationIssues", "admin_list_course_reconciliation_issues"),
     ("adminListGroups", "admin_list_groups"),
     ("adminSaveGroup", "admin_save_group"),
@@ -28,6 +32,148 @@ ACTION_BINDINGS = (
 
 
 CALENDAR_EVENT_TYPES = {"CLASS", "ASSESSMENT", "DEADLINE", "SESSION", "OTHER"}
+
+# Moçambique não usa hora de verão; datas de inscrição sem fuso são de Maputo.
+MAPUTO_TIMEZONE = timezone(timedelta(hours=2))
+OFFERING_ENROLLMENT_POLICIES = {"OPEN", "INVITE_ONLY", "EXTERNAL"}
+OFFERING_PRICE_KINDS = {"FREE", "PAID", "ON_REQUEST"}
+OFFERING_RULE_FIELDS = {
+    "enrollmentPolicy": "enrollment_policy",
+    "publicVisible": "public_visible",
+    "enrollmentOpensAt": "enrollment_opens_at",
+    "enrollmentClosesAt": "enrollment_closes_at",
+    "externalEnrollmentUrl": "external_enrollment_url",
+    "priceKind": "price_kind",
+    "priceAmount": "price_amount",
+    "priceCurrency": "price_currency",
+}
+
+
+def _enrollment_moment(value: Any, label: str) -> datetime | None:
+    if value in (None, ""):
+        return None
+    moment = parse_datetime(value)
+    if moment is None:
+        raise ApiError("INVALID_ENROLLMENT_WINDOW", f"A data de {label} das inscrições é inválida.")
+    return moment if moment.tzinfo else moment.replace(tzinfo=MAPUTO_TIMEZONE)
+
+
+def _external_enrollment_url(value: Any) -> str:
+    url = str_value(value)
+    try:
+        parts = urlsplit(url)
+        valid = parts.scheme == "https" and bool(parts.hostname) and "@" not in parts.netloc
+        parts.port  # Uma porta inválida só é detetada ao ser lida.
+    except ValueError:
+        valid = False
+    if not valid or len(url) > 2048 or any(char.isspace() or ord(char) < 32 or char == "\\" for char in url):
+        raise ApiError(
+            "INVALID_EXTERNAL_ENROLLMENT_URL",
+            "Indique o endereço completo da inscrição externa, a começar por https://.",
+        )
+    return url
+
+
+def _offering_price(value: Any) -> Decimal:
+    try:
+        amount = Decimal(str_value(value).replace(" ", "").replace(",", "."))
+    except InvalidOperation:
+        amount = Decimal(0)
+    if not amount.is_finite() or not 0 < amount < 10**10 or amount != round(amount, 2):
+        raise ApiError("INVALID_OFFERING_PRICE", "Indique um preço superior a zero, com duas casas decimais no máximo.")
+    return amount
+
+
+def normalize_offering_enrollment_rules(
+    payload: dict[str, Any], existing: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Junta as regras recebidas às gravadas e devolve colunas coerentes.
+
+    Um campo ausente do pedido conserva o valor atual, para que um cliente que
+    ainda não conhece estas regras não as apague ao gravar a turma.
+    """
+    current = existing or {}
+    rules = {
+        column: payload[field] if field in payload else current.get(column)
+        for field, column in OFFERING_RULE_FIELDS.items()
+    }
+    policy = str_value(rules["enrollment_policy"]).upper() or None
+    price_kind = str_value(rules["price_kind"]).upper() or None
+    if policy == "APPLICATION":
+        raise ApiError("ENROLLMENT_POLICY_NOT_AVAILABLE", "A inscrição por candidatura ainda não está disponível.")
+    if policy is not None and policy not in OFFERING_ENROLLMENT_POLICIES:
+        raise ApiError("INVALID_ENROLLMENT_POLICY", "Tipo de inscrição inválido.")
+    if price_kind is not None and price_kind not in OFFERING_PRICE_KINDS:
+        raise ApiError("INVALID_OFFERING_PRICE", "Tipo de preço inválido.")
+    if policy == "OPEN" and price_kind != "FREE":
+        raise ApiError(
+            "OPEN_ENROLLMENT_REQUIRES_FREE",
+            "A inscrição aberta só está disponível em turmas gratuitas.",
+        )
+    public_visible = as_bool(rules["public_visible"])
+    if public_visible and (policy is None or price_kind is None):
+        raise ApiError(
+            "OFFERING_NOT_READY_FOR_PUBLIC",
+            "Defina o tipo de inscrição e o preço antes de mostrar a turma na página pública.",
+        )
+    opens_at = _enrollment_moment(rules["enrollment_opens_at"], "abertura")
+    closes_at = _enrollment_moment(rules["enrollment_closes_at"], "fecho")
+    if opens_at and closes_at and closes_at <= opens_at:
+        raise ApiError("INVALID_ENROLLMENT_WINDOW", "O fecho das inscrições deve ser posterior à abertura.")
+    currency = None
+    if price_kind == "PAID":
+        currency = str_value(rules["price_currency"]).upper() or "MZN"
+        if not re.fullmatch(r"[A-Z]{3}", currency):
+            raise ApiError("INVALID_OFFERING_PRICE", "Indique a moeda com três letras, por exemplo MZN.")
+    return {
+        "enrollment_policy": policy,
+        "public_visible": public_visible,
+        "enrollment_opens_at": opens_at,
+        "enrollment_closes_at": closes_at,
+        "external_enrollment_url": (
+            _external_enrollment_url(rules["external_enrollment_url"]) if policy == "EXTERNAL" else None
+        ),
+        "price_kind": price_kind,
+        "price_amount": _offering_price(rules["price_amount"]) if price_kind == "PAID" else None,
+        "price_currency": currency,
+    }
+
+
+def require_offering_vacancy(conn, offering: dict[str, Any], *, int_value) -> None:
+    capacity = int_value(offering.get("capacity"))
+    if not capacity:
+        return
+    current = conn.execute(
+        "select count(*) as total from courseplatform.enrollments where offering_id = %s and status <> 'CANCELLED'",
+        (offering["offering_id"],),
+    ).fetchone() or {}
+    if int(current.get("total") or 0) >= capacity:
+        raise ApiError("OFFERING_CAPACITY_REACHED", "A edição/turma atingiu a capacidade definida.")
+
+
+def reactivate_enrollment_with_conn(
+    conn, enrollment: dict[str, Any], offering: dict[str, Any], *, int_value
+) -> dict[str, Any]:
+    """Repõe uma matrícula cancelada, com o progresso e o grupo que já tinha."""
+    require_offering_vacancy(conn, offering, int_value=int_value)
+    row = conn.execute(
+        """
+        update courseplatform.enrollments
+        set status = 'ACTIVE', updated_at = now()
+        where enrollment_id = %s
+        returning *
+        """,
+        (enrollment["enrollment_id"],),
+    ).fetchone()
+    conn.execute(
+        """
+        update courseplatform.group_members
+        set status = 'ACTIVE', updated_at = now()
+        where enrollment_id = %s and group_id = %s
+        """,
+        (row["enrollment_id"], row.get("group_id")),
+    )
+    return row
 
 
 def normalize_academic_calendar(value: Any, *, parse_datetime, iso, generate_id) -> list[dict[str, Any]]:
@@ -167,6 +313,8 @@ def resolve_student_enrollment_with_conn_action(
         ).fetchone()
         if not enrollment:
             raise ApiError("ENROLLMENT_NOT_FOUND", "Matrícula não encontrada.")
+        if enrollment.get("status") == "CANCELLED":
+            raise ApiError("ENROLLMENT_CANCELLED", "Esta matrícula foi cancelada pela instituição.")
         return enrollment
     rows = conn.execute(
         """
@@ -247,6 +395,7 @@ def ensure_offering_enrollment_with_conn_action(
     offering: dict[str, Any],
     group_id: str | None = None,
     *,
+    reactivate: bool = False,
     runtime: EnrollmentRuntime,
 ) -> dict[str, Any]:
     generate_id = runtime.generate_id
@@ -261,6 +410,13 @@ def ensure_offering_enrollment_with_conn_action(
         (student_id, offering["offering_id"]),
     ).fetchone()
     if enrollment:
+        if enrollment.get("status") == "CANCELLED":
+            if not reactivate:
+                raise ApiError(
+                    "ENROLLMENT_CANCELLED",
+                    "Um dos estudantes tem a matrícula cancelada nesta edição/turma. Reative-a primeiro.",
+                )
+            enrollment = reactivate_enrollment_with_conn(conn, enrollment, offering, int_value=int_value)
         if group_id and enrollment.get("group_id") != group_id:
             enrollment = conn.execute(
                 """
@@ -273,14 +429,7 @@ def ensure_offering_enrollment_with_conn_action(
             ).fetchone()
         initialize_enrollment_progress_with_conn(conn, enrollment)
         return enrollment
-    capacity = int_value(offering.get("capacity"))
-    if capacity:
-        current = conn.execute(
-            "select count(*) as total from courseplatform.enrollments where offering_id = %s and status <> 'CANCELLED'",
-            (offering["offering_id"],),
-        ).fetchone() or {}
-        if int(current.get("total") or 0) >= capacity:
-            raise ApiError("OFFERING_CAPACITY_REACHED", "A edição/turma atingiu a capacidade definida.")
+    require_offering_vacancy(conn, offering, int_value=int_value)
     enrollment = conn.execute(
         """
         insert into courseplatform.enrollments
@@ -336,6 +485,7 @@ def student_courses_rows_action(
         where e.student_id = %s
           and c.organization_id = %s
           and c.status <> 'DELETED'
+          and e.status <> 'CANCELLED'
         order by coalesce(o.start_date, e.enrolled_at) desc nulls last, c.title
         """,
         (student_id, organization_id),
@@ -545,6 +695,7 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
             )
         else:
             calendar = (existing or {}).get("calendar_json") or []
+        enrollment_rules = normalize_offering_enrollment_rules(payload, existing)
         version = conn.execute(
             """
             select * from courseplatform.course_versions
@@ -561,8 +712,11 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
             insert into courseplatform.course_offerings
               (offering_id, course_id, course_version_id, offering_code, name,
                start_date, end_date, capacity, status, lead_admin_id, rules_json,
-               calendar_json, created_by, created_at, updated_at)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
+               calendar_json, created_by, enrollment_policy, public_visible,
+               enrollment_opens_at, enrollment_closes_at, external_enrollment_url,
+               price_kind, price_amount, price_currency, created_at, updated_at)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, now(), now())
             on conflict (offering_id) do update
             set course_id = excluded.course_id,
                 course_version_id = excluded.course_version_id,
@@ -575,6 +729,14 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
                 lead_admin_id = excluded.lead_admin_id,
                 rules_json = excluded.rules_json,
                 calendar_json = excluded.calendar_json,
+                enrollment_policy = excluded.enrollment_policy,
+                public_visible = excluded.public_visible,
+                enrollment_opens_at = excluded.enrollment_opens_at,
+                enrollment_closes_at = excluded.enrollment_closes_at,
+                external_enrollment_url = excluded.external_enrollment_url,
+                price_kind = excluded.price_kind,
+                price_amount = excluded.price_amount,
+                price_currency = excluded.price_currency,
                 updated_at = now()
             returning *
             """,
@@ -586,12 +748,17 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
                 json.dumps(rules, ensure_ascii=True, separators=(",", ":")),
                 json.dumps(calendar, ensure_ascii=True, separators=(",", ":")),
                 admin["admin_id"],
+                *(enrollment_rules[column] for column in OFFERING_RULE_FIELDS.values()),
             ),
         ).fetchone()
         audit(
             conn, "ADMIN", admin["admin_id"], "COURSE_OFFERING_SAVED",
             "COURSE_OFFERING", offering_id,
-            {"courseId": row["course_id"], "courseVersionId": row["course_version_id"], "status": status},
+            {
+                "courseId": row["course_id"], "courseVersionId": row["course_version_id"], "status": status,
+                "enrollmentPolicy": row["enrollment_policy"], "publicVisible": row["public_visible"],
+                "priceKind": row["price_kind"],
+            },
         )
         conn.commit()
     return success({"offering": public_course_offering(row)})
@@ -718,7 +885,9 @@ def admin_enroll_students_in_offering_action(payload: dict[str, Any], *, runtime
             ).fetchone()
             if not student:
                 raise ApiError("STUDENT_NOT_FOUND", "Um dos estudantes selecionados não está ativo.")
-            enrollment = ensure_offering_enrollment_with_conn(conn, student_id, offering, group_id)
+            enrollment = ensure_offering_enrollment_with_conn(
+                conn, student_id, offering, group_id, reactivate=True
+            )
             enrollments.append(enrollment)
             if group_id:
                 conn.execute(
@@ -741,6 +910,89 @@ def admin_enroll_students_in_offering_action(payload: dict[str, Any], *, runtime
         "offering": public_course_offering(offering),
         "enrollments": [public_enrollment(row) for row in enrollments],
     })
+
+
+def admin_set_enrollment_status_action(payload: dict[str, Any], *, runtime: EnrollmentRuntime):
+    """Cancela ou reativa uma matrícula sem apagar progresso nem histórico."""
+    admin_context = runtime.admin_context
+    audit = runtime.audit
+    connection = runtime.connection
+    initialize_enrollment_progress_with_conn = runtime.initialize_enrollment_progress_with_conn
+    int_value = runtime.int_value
+    public_enrollment = runtime.public_enrollment
+    require_fields = runtime.require_fields
+    success = runtime.success
+    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
+    require_fields(payload, ["enrollmentId", "status"])
+    status = str_value(payload["status"]).upper()
+    if status not in {"ACTIVE", "CANCELLED"}:
+        raise ApiError("INVALID_ENROLLMENT_STATUS", "Estado da matrícula inválido.")
+    organization_id = admin_organization_id(admin)
+    with connection() as conn:
+        found = conn.execute(
+            """
+            select e.offering_id
+            from courseplatform.enrollments e
+            join courseplatform.courses c on c.course_id = e.course_id
+            where e.enrollment_id = %s and c.organization_id = %s
+            """,
+            (payload["enrollmentId"], organization_id),
+        ).fetchone()
+        if not found:
+            raise ApiError("ENROLLMENT_NOT_FOUND", "Matrícula não encontrada.")
+        # A turma é bloqueada antes da matrícula, na mesma ordem das novas
+        # matrículas, para que duas pessoas não ocupem a mesma última vaga.
+        offering = require_offering(conn, organization_id, found["offering_id"], for_update=True)
+        enrollment = conn.execute(
+            "select * from courseplatform.enrollments where enrollment_id = %s for update",
+            (payload["enrollmentId"],),
+        ).fetchone()
+        previous = enrollment["status"]
+        if previous == status:
+            return success({"enrollment": public_enrollment(enrollment), "changed": False})
+        if status == "CANCELLED":
+            if previous != "ACTIVE":
+                raise ApiError(
+                    "ENROLLMENT_NOT_CANCELLABLE",
+                    "Só é possível cancelar uma matrícula ativa. Uma matrícula concluída é conservada.",
+                )
+            enrollment = conn.execute(
+                """
+                update courseplatform.enrollments
+                set status = 'CANCELLED', updated_at = now()
+                where enrollment_id = %s
+                returning *
+                """,
+                (enrollment["enrollment_id"],),
+            ).fetchone()
+            conn.execute(
+                """
+                update courseplatform.group_members
+                set status = 'INACTIVE', updated_at = now()
+                where enrollment_id = %s and status = 'ACTIVE'
+                """,
+                (enrollment["enrollment_id"],),
+            )
+        else:
+            if previous != "CANCELLED":
+                raise ApiError("ENROLLMENT_NOT_CANCELLED", "Só é possível reativar uma matrícula cancelada.")
+            if offering.get("status") not in {"OPEN", "ACTIVE"}:
+                raise ApiError("OFFERING_NOT_OPEN", "A edição/turma não aceita novas matrículas.")
+            require_active_students(conn, organization_id, [enrollment["student_id"]])
+            enrollment = reactivate_enrollment_with_conn(conn, enrollment, offering, int_value=int_value)
+            initialize_enrollment_progress_with_conn(conn, enrollment)
+        audit(
+            conn, "ADMIN", admin["admin_id"],
+            "ENROLLMENT_CANCELLED" if status == "CANCELLED" else "ENROLLMENT_REACTIVATED",
+            "ENROLLMENT", enrollment["enrollment_id"],
+            {
+                "offeringId": enrollment["offering_id"],
+                "studentId": enrollment["student_id"],
+                "previousStatus": previous,
+            },
+        )
+        conn.commit()
+    return success({"enrollment": public_enrollment(enrollment), "changed": True})
 
 
 def admin_list_course_reconciliation_issues_action(payload: dict[str, Any], *, runtime: EnrollmentRuntime):

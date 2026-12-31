@@ -18,6 +18,7 @@ export const STATUS_LABELS = Object.freeze({
   PROFESSIONAL: 'Profissional',
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',
+  CANCELLED: 'Cancelada',
   BLOCKED: 'Bloqueado',
   SUPERSEDED: 'Substituído',
   DELETED: 'Eliminado'

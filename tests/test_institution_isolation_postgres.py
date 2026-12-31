@@ -270,6 +270,9 @@ class InstitutionIsolationTests(unittest.TestCase):
             ("responsável de A", "adminSaveCourseOffering",
              {"courseId": "COURSE-B", "courseVersionId": "VERSION-B-1", "name": "Turma", "leadAdminId": "ADM-A"},
              "ADMIN_NOT_FOUND"),
+            ("regras da edição de A", "adminSaveCourseOffering",
+             {"offeringId": "OFFERING-A", "courseId": "COURSE-B", "courseVersionId": "VERSION-B-1", "name": "Turma",
+              "priceKind": "FREE", "enrollmentPolicy": "OPEN", "publicVisible": True}, "OFFERING_NOT_FOUND"),
             ("grupo em curso de A", "adminSaveGroup",
              {"courseId": "COURSE-A", "offeringId": "OFFERING-A", "name": "Invadido"}, "COURSE_NOT_FOUND"),
             ("mover grupo de A para B", "adminSaveGroup",
@@ -309,6 +312,103 @@ class InstitutionIsolationTests(unittest.TestCase):
                 self.call(side, "adminSaveGroup", groupId=f"GROUP-{side}", courseId=f"COURSE-{side}",
                           name="Grupo revisto", studentIds=[f"STU-{side}"])
                 self.call(side, "adminAssignStudentsToGroup", groupId=f"GROUP-{side}", studentIds=[f"STU-{side}"])
+
+    def _enroll(self, side, *student_ids, **extra):
+        rows = self.call(side, "adminEnrollStudentsInOffering", offeringId=f"OFFERING-{side}",
+                         studentIds=list(student_ids), **extra)["enrollments"]
+        return rows[0]["enrollmentId"]
+
+    def _denied(self, code, action, *args, **payload):
+        with self.assertRaises(ApiError) as raised:
+            action(*args, **payload)
+        self.assertEqual(code, raised.exception.code)
+
+    def test_offering_rules_are_saved_and_survive_an_older_client(self):
+        base = {"offeringId": "OFFERING-A", "courseId": "COURSE-A", "courseVersionId": "VERSION-A-1",
+                "name": "Turma A", "status": "ACTIVE"}
+        saved = self.call("A", "adminSaveCourseOffering", **base, enrollmentPolicy="EXTERNAL", publicVisible=True,
+                          externalEnrollmentUrl="https://exemplo.test/a", priceKind="PAID", priceAmount="2500",
+                          enrollmentClosesAt="2027-01-10T23:59:00+02:00")["offering"]
+        self.assertEqual(("2500.00", "MZN", "2027-01-10T21:59:00+00:00"),
+                         (saved["priceAmount"], saved["priceCurrency"], saved["enrollmentClosesAt"]))
+        again = self.call("A", "adminSaveCourseOffering", **base)["offering"]
+        fields = ("enrollmentPolicy", "publicVisible", "externalEnrollmentUrl", "priceKind", "priceAmount",
+                  "enrollmentClosesAt")
+        self.assertEqual([saved[key] for key in fields], [again[key] for key in fields])
+        opened = self.call("A", "adminSaveCourseOffering", **base, enrollmentPolicy="OPEN", priceKind="FREE")["offering"]
+        self.assertEqual((None, None, None), (opened["externalEnrollmentUrl"], opened["priceAmount"], opened["priceCurrency"]))
+
+    def test_cancel_and_reactivate_keep_history_and_control_access(self):
+        self._student("STU-A2", ORG_A)
+        self.conn.execute("update courseplatform.course_offerings set capacity = 1 where offering_id = 'OFFERING-A'")
+        enrollment_id = self._enroll("A", "STU-A", groupId="GROUP-A")
+        self.conn.execute(
+            "update courseplatform.enrollments set progress_percent = 40 where enrollment_id = %s", (enrollment_id,))
+        with _connect() as conn:
+            session = actions.create_session(conn, "STU-A", organization_id=ORG_A)
+            conn.commit()
+        student = {"sessionToken": session["token"]}
+
+        def courses():
+            return len(actions.ACTIONS["getMyCourses"](dict(student))["data"]["courses"])
+
+        def member():
+            return self.conn.execute(
+                "select status from courseplatform.group_members where student_id = 'STU-A'").fetchone()[0]
+
+        def set_status(status, side="A"):
+            return self.call(side, "adminSetEnrollmentStatus", enrollmentId=enrollment_id, status=status)
+
+        self.assertEqual((1, "ACTIVE"), (courses(), member()))
+        self._denied("ENROLLMENT_NOT_FOUND", set_status, "CANCELLED", side="B")
+        self._denied("INVALID_ENROLLMENT_STATUS", set_status, "COMPLETED")
+        self.assertTrue(set_status("CANCELLED")["changed"])
+        self.assertFalse(set_status("CANCELLED")["changed"])
+        self.assertEqual((0, "INACTIVE"), (courses(), member()))
+        self._denied("ENROLLMENT_CANCELLED", actions.ACTIONS["getDashboard"],
+                     {**student, "courseId": "COURSE-A", "enrollmentId": enrollment_id})
+        # Atribuir a um grupo não reativa em silêncio uma matrícula cancelada.
+        self._denied("ENROLLMENT_CANCELLED", self.call, "A", "adminAssignStudentsToGroup",
+                     groupId="GROUP-A", studentIds=["STU-A"])
+        # A vaga libertada pode ser ocupada e, nesse caso, já não há reativação.
+        other = self._enroll("A", "STU-A2")
+        self._denied("OFFERING_CAPACITY_REACHED", set_status, "ACTIVE")
+        self._denied("OFFERING_CAPACITY_REACHED", self._enroll, "A", "STU-A")
+        self.call("A", "adminSetEnrollmentStatus", enrollmentId=other, status="CANCELLED")
+        restored = set_status("ACTIVE")["enrollment"]
+        self.assertEqual((40.0, "GROUP-A", 1, "ACTIVE"),
+                         (restored["progressPercent"], restored["groupId"], courses(), member()))
+        # Voltar a matricular pela lista também reativa, sem criar uma segunda matrícula.
+        set_status("CANCELLED")
+        self.assertEqual(enrollment_id, self._enroll("A", "STU-A"))
+        self.assertEqual((1, "ACTIVE"), (courses(), member()))
+        self.conn.execute(
+            "update courseplatform.enrollments set status = 'COMPLETED' where enrollment_id = %s", (enrollment_id,))
+        self._denied("ENROLLMENT_NOT_CANCELLABLE", set_status, "CANCELLED")
+        structure = self.call("A", "adminGetCourseStructure", courseId="COURSE-A")["offerings"][0]
+        self.assertEqual((1, 2), (structure["enrollmentCount"], structure["enrollmentRecordCount"]))
+        trail = [row[0] for row in self.conn.execute(
+            "select action from courseplatform.audit_log where entity_id = %s order by created_at", (enrollment_id,)).fetchall()]
+        self.assertEqual(["ENROLLMENT_CANCELLED", "ENROLLMENT_REACTIVATED", "ENROLLMENT_CANCELLED"], trail)
+
+    def test_cancelled_enrollment_cannot_start_or_continue_an_attempt(self):
+        enrollment_id = self._enroll("A", "STU-A")
+        run = self.conn.execute
+        run("insert into courseplatform.lesson_progress (progress_id, enrollment_id, student_id, lesson_id, status, "
+            "content_access_status, evaluation_status) values ('PRG-A', %s, 'STU-A', 'LESSON-A', 'IN_PROGRESS', "
+            "'AVAILABLE', 'IN_PROGRESS')", (enrollment_id,))
+        run("insert into courseplatform.attempts (attempt_id, progress_id, student_id, lesson_id, attempt_number, status, "
+            "started_at, deadline_at) values ('ATT-A', 'PRG-A', 'STU-A', 'LESSON-A', 1, 'IN_PROGRESS', now(), now() + interval '1 hour')")
+        with _connect() as conn:
+            self.assertEqual("ATT-A", actions.editable_attempt(conn, "ATT-A", "STU-A", ORG_A)["attempt_id"])
+        self.call("A", "adminSetEnrollmentStatus", enrollmentId=enrollment_id, status="CANCELLED")
+        with _connect() as conn:
+            self._denied("ATTEMPT_NOT_EDITABLE", actions.editable_attempt, conn, "ATT-A", "STU-A", ORG_A)
+            session = actions.create_session(conn, "STU-A", organization_id=ORG_A)
+            conn.commit()
+        for extra in ({}, {"enrollmentId": enrollment_id}):
+            self._denied("LESSON_LOCKED", actions.ACTIONS["startAttempt"],
+                         {"sessionToken": session["token"], "lessonId": "LESSON-A", **extra})
 
     # --- Estudantes e staff -------------------------------------------------
 
