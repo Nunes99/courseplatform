@@ -25,6 +25,7 @@ MIGRATIONS = ROOT / "supabase" / "migrations"
 TEST_DATABASE_URL = os.getenv("COURSEPLATFORM_TEST_DATABASE_URL", "")
 UPGRADE_START = "20260913120000"
 RUNTIME_ROLE_VERSION = "20260913131500"
+ENROLLMENT_POLICY_VERSION = "20261231040000"
 
 
 def migration_files():
@@ -719,6 +720,110 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual([("ENR-EDITION-1",), ("ENR-EDITION-2",)], rows)
         self.assertEqual(("ENR-EDITION-1", "CRSV-EDITION-1", 88), certificate)
+
+    def test_offering_enrollment_policy_is_additive_and_enforces_agreed_rules(self):
+        files = migration_files()
+        migration = next(path for path in files if path.name.startswith(ENROLLMENT_POLICY_VERSION))
+        self._apply(files[:files.index(migration)])
+        self.conn.execute(
+            """
+            insert into courseplatform.students (student_id, full_name, email)
+            values ('STU-POLICY', 'Policy Student', 'policy@example.test');
+            insert into courseplatform.courses (course_id, course_code, title)
+            values ('COURSE-POLICY', 'POLICY', 'Policy Course');
+            insert into courseplatform.course_versions
+              (course_version_id, course_id, version_number, status, title,
+               content_snapshot_json, published_at)
+            values ('CRSV-POLICY', 'COURSE-POLICY', 1, 'PUBLISHED', 'Policy Course',
+                    '{"lessons": []}'::jsonb, now());
+            insert into courseplatform.course_offerings
+              (offering_id, course_id, course_version_id, offering_code, name, status)
+            values ('COFF-POLICY', 'COURSE-POLICY', 'CRSV-POLICY', 'POLICY-001', 'Turma', 'ACTIVE');
+            insert into courseplatform.enrollments
+              (enrollment_id, student_id, course_id, course_version_id, offering_id)
+            values ('ENR-POLICY', 'STU-POLICY', 'COURSE-POLICY', 'CRSV-POLICY', 'COFF-POLICY');
+            """
+        )
+
+        self._apply(files[files.index(migration):])
+        self._apply([migration])
+
+        self.assertEqual(
+            (None, False, None, None),
+            self.conn.execute(
+                """select enrollment_policy, public_visible, price_kind, external_enrollment_url
+                     from courseplatform.course_offerings where offering_id = 'COFF-POLICY'"""
+            ).fetchone(),
+        )
+        self.assertEqual(
+            ("STAFF",),
+            self.conn.execute(
+                "select enrollment_source from courseplatform.enrollments where enrollment_id = 'ENR-POLICY'"
+            ).fetchone(),
+        )
+
+        columns = ("enrollment_policy", "public_visible", "enrollment_opens_at", "enrollment_closes_at",
+                   "external_enrollment_url", "price_kind", "price_amount", "price_currency")
+        update = ("update courseplatform.course_offerings set "
+                  + ", ".join(f"{column} = %({column})s" for column in columns)
+                  + " where offering_id = 'COFF-POLICY'")
+
+        def save(**values):
+            # A role da API tem de conseguir gravar os campos novos.
+            with self.conn.transaction():
+                self.conn.execute("set local role courseplatform_runtime")
+                return self.conn.execute(
+                    update, {**dict.fromkeys(columns), "public_visible": False, **values}
+                ).rowcount
+
+        url = "https://inscricoes.example.test/curso"
+        paid = {"price_kind": "PAID", "price_amount": 2500, "price_currency": "MZN"}
+        accepted = (
+            {"enrollment_policy": "OPEN", "price_kind": "FREE", "public_visible": True},
+            {"enrollment_policy": "INVITE_ONLY", "public_visible": True, **paid},
+            {"enrollment_policy": "EXTERNAL", "external_enrollment_url": url, "public_visible": True, **paid},
+            {"enrollment_policy": "INVITE_ONLY", "price_kind": "ON_REQUEST", "public_visible": True},
+            {"enrollment_opens_at": "2027-02-01T00:00Z", "enrollment_closes_at": "2027-02-20T00:00Z"},
+            {},
+        )
+        for values in accepted:
+            with self.subTest(accepted=values):
+                self.assertEqual(1, save(**values))
+
+        rejected = (
+            {"enrollment_policy": "OPEN", **paid},
+            {"enrollment_policy": "OPEN", "price_kind": "ON_REQUEST"},
+            {"enrollment_policy": "OPEN"},
+            {"enrollment_policy": "WAITLIST", "price_kind": "FREE"},
+            {"enrollment_policy": "EXTERNAL", "price_kind": "FREE"},
+            {"enrollment_policy": "EXTERNAL", "external_enrollment_url": "http://example.test"},
+            {"enrollment_policy": "EXTERNAL", "external_enrollment_url": "https://"},
+            {"enrollment_policy": "INVITE_ONLY", "external_enrollment_url": url},
+            {"external_enrollment_url": url},
+            {"price_kind": "PAID"},
+            {"price_kind": "PAID", "price_amount": 0, "price_currency": "MZN"},
+            {"price_kind": "PAID", "price_amount": 2500},
+            {"price_kind": "FREE", "price_amount": 2500, "price_currency": "MZN"},
+            {"price_amount": 2500, "price_currency": "MZN"},
+            {"public_visible": True},
+            {"public_visible": True, "enrollment_policy": "INVITE_ONLY"},
+            {"public_visible": True, "price_kind": "FREE"},
+            {"enrollment_opens_at": "2027-02-20T00:00Z", "enrollment_closes_at": "2027-02-01T00:00Z"},
+        )
+        for values in rejected:
+            with self.subTest(rejected=values), self.assertRaises(psycopg.errors.CheckViolation):
+                save(**values)
+
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            self.conn.execute(
+                "update courseplatform.enrollments set enrollment_source = 'OTHER' where enrollment_id = 'ENR-POLICY'"
+            )
+        self.assertEqual(
+            (int(ENROLLMENT_POLICY_VERSION),),
+            self.conn.execute(
+                "select version from courseplatform.schema_versions where component = 'enrollment'"
+            ).fetchone(),
+        )
 
     def test_published_version_and_enrolled_offering_are_immutable(self):
         self._apply(migration_files())
