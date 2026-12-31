@@ -27,7 +27,8 @@
     "qa:typed-api-client": "node scripts/verify_versioned_api_client.cjs",
     "qa:m3-tenant-cache": "node scripts/verify_m3_tenant_cache.cjs",
     "qa:platform-onboarding": "node scripts/verify_platform_onboarding_browser.cjs",
-    "qa:m5-editorial": "node scripts/verify_m5_editorial_browser.cjs"
+    "qa:m5-editorial": "node scripts/verify_m5_editorial_browser.cjs",
+    "qa:institution-profile": "node scripts/verify_institution_profile_browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"

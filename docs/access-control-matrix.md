@@ -76,6 +76,7 @@ identidade.
 | Configuração de certificado | Não | Não | Leitura | Gestão | Gestão |
 | Inquéritos: configuração | Não | Não | Leitura | Gestão | Gestão |
 | Inquéritos: respostas | Não | Próprias quando necessário | Leitura administrativa | Leitura/relatório | Leitura/relatório |
+| Perfil público e publicação da própria instituição | Apenas se publicado | Apenas se publicado | Não | Gestão | Gestão |
 | Assets de certificado/branding | Apenas os explicitamente públicos | Apenas os necessários ao documento | Leitura administrativa | Upload/gestão | Upload/gestão |
 | Lista de staff | Não | Não | Leitura atual | Leitura atual | Leitura/gestão |
 | Criar/editar/desativar staff | Não | Não | Não | Não | Gestão exclusiva |

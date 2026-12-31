@@ -21,6 +21,7 @@ from ..reviewer_scopes import (
     require_student_scope,
     reviewer_scope_predicate,
 )
+from .institutions import media_config_key
 
 
 ACTION_BINDINGS = (
@@ -1671,7 +1672,6 @@ def admin_upload_brand_logo_action(payload: dict[str, Any], *, runtime: Administ
     certificate_token = runtime.certificate_token
     connection = runtime.connection
     decode_raster_data_url = runtime.decode_raster_data_url
-    get_settings = runtime.get_settings
     persist_media_config = runtime.persist_media_config
     read_media_config = runtime.read_media_config
     require_fields = runtime.require_fields
@@ -1682,37 +1682,29 @@ def admin_upload_brand_logo_action(payload: dict[str, Any], *, runtime: Administ
         admin_context(payload, {"OWNER", "ADMIN"})
     )
     require_fields(payload, ["fileName", "mimeType", "dataUrl"])
-    course_id = str_value(payload.get("courseId") or get_settings().default_course_id)
-    with connection() as conn:
-        course = conn.execute(
-            "select 1 from courseplatform.courses where course_id = %s and organization_id = %s",
-            (course_id, organization_id),
-        ).fetchone()
-    if not course:
-        raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado nesta instituição.")
     mime_type, data_url, file_bytes = decode_raster_data_url(
         payload.get("dataUrl"),
         payload.get("mimeType"),
         BRAND_LOGO_MAX_BYTES,
     )
     extension = mimetypes.guess_extension(mime_type) or ".png"
-    object_path = f"{course_id}/branding/institutional-logo-{certificate_token(8)}{extension}"
+    object_path = f"{organization_id}/branding/institutional-logo-{certificate_token(8)}{extension}"
     storage_saved, storage_error = upload_raster_asset_to_storage(file_bytes, mime_type, object_path)
 
-    media = read_media_config(course_id)
+    media = read_media_config("", organization_id)
     if not isinstance(media, dict):
         media = {"logoUrl": "", "videos": []}
     media["logoUrl"] = data_url
     media.setdefault("videos", [])
     with connection() as conn:
-        persist_media_config(conn, media)
+        persist_media_config(conn, media, organization_id)
         audit(
             conn,
             "ADMIN",
             admin["admin_id"],
             "BRAND_LOGO_UPLOADED",
             "SETTING",
-            "MEDIA_CONFIG",
+            media_config_key(organization_id),
             {
                 "fileName": str_value(payload.get("fileName"))[:180],
                 "mimeType": mime_type,

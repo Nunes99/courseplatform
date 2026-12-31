@@ -18,8 +18,6 @@ class _Connection:
 
     def execute(self, query, params=()):
         self.queries.append((" ".join(query.split()).lower(), params))
-        if "select 1 from courseplatform.courses" in query.lower():
-            return _Result({"allowed": 1})
         return _Result(None)
 
     def commit(self):
@@ -115,7 +113,9 @@ class BrandLogoBackendTests(unittest.TestCase):
         self.assertEqual(media["videos"], [{"id": "VID-1"}])
         self.assertTrue(result["data"]["storageSaved"])
         self.assertTrue(database.committed)
-        self.assertTrue(any("insert into courseplatform.settings" in query for query, _ in database.queries))
+        saved = [params for query, params in database.queries
+                 if "insert into courseplatform.settings" in query]
+        self.assertEqual(["MEDIA_CONFIG:ORG:ORG-A"], [params[0] for params in saved])
 
     def test_media_configuration_rejects_active_content_instead_of_an_image(self):
         malicious = "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+"
