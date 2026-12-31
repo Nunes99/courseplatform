@@ -148,7 +148,10 @@ async function main() {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.ok(await page.locator('.admin-sidebar').evaluate(element => element.getBoundingClientRect().right <= 0));
+    assert.ok(await page.locator('.admin-sidebar').evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return box.width > 0 && box.right <= 0;
+    }));
     if (process.env.WORKSPACE_SCREENSHOTS) await page.screenshot({ path: path.join(root, 'tmp', 'ui', 'workspace-redesign', 'admin-390.png') });
     for (const width of [320, 768, 1024]) {
       await page.setViewportSize({ width, height: 900 });

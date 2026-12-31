@@ -38,7 +38,7 @@ body { min-height: 100vh; display: flex; flex-direction: column; background: var
 .explore-filters h2 { font-size: 20px; }
 .explore-filters form { gap: 8px; }
 .explore-filters input, .explore-filters select { min-height: 44px; border-color: var(--line); background: var(--input-bg); }
-.explore-filters input:focus, .explore-filters select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.explore-filters input:focus, .explore-filters select:focus { border-color: var(--accent); outline: 3px solid var(--accent); outline-offset: 2px; }
 .explore-filter-actions { padding-top: 16px; border-top: 1px solid var(--line); }
 .explore-filter-actions button, .explore-state button { min-height: 44px; transition: background .16s ease; }
 .explore-filter-actions button:hover, .explore-state button:hover { background: #07599d; }

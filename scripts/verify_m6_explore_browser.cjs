@@ -78,6 +78,9 @@ async function main() {
         assert.equal(await page.getByRole('button', { name: 'Ocultar filtros' }).getAttribute('aria-expanded'), 'true');
       }
       assert.ok((await page.getByRole('button', { name: 'Aplicar filtros' }).boundingBox()).height >= 44);
+      await page.locator('#language').focus();
+      assert.equal(await page.locator('#language').evaluate(element => getComputedStyle(element).outlineStyle), 'solid',
+        'Filtro sem contorno de foco');
       assert.equal(await page.evaluate(() => document.querySelector('#search').form?.id), 'exploreForm');
       assert.ok((await page.getByRole('button', { name: 'Pesquisar' }).boundingBox()).height >= 44);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
