@@ -98,6 +98,8 @@ async function main() {
     const form = page.locator('#editorialEntryForm');
     await form.locator('select[name="courseId"]').selectOption('COURSE-QA');
     await form.locator('select[name="courseVersionId"]').selectOption('VERSION-QA');
+    await form.locator('select[name="area"]').selectOption('Tecnologia');
+    await form.locator('select[name="accessType"]').selectOption('FREE');
     await form.getByLabel('Slug público').fill('curso-validacao');
     await form.getByLabel('Resumo').fill('Resumo público aprovado');
     await form.getByRole('button', { name: 'Criar rascunho' }).click();
@@ -123,6 +125,8 @@ async function main() {
     await page.getByRole('button', { name: 'Editar' }).click();
     const revision = page.locator('#editorialEntryForm');
     await revision.getByLabel('Slug público').fill('curso-atualizado');
+    await revision.locator('select[name="area"]').selectOption('Gestão');
+    await revision.locator('select[name="accessType"]').selectOption('PAID');
     await revision.getByRole('button', { name: 'Guardar rascunho' }).click();
     await page.getByText('Rascunho atualizado.').waitFor();
     assert.equal(entries[0].slug, 'curso-atualizado');
@@ -146,7 +150,7 @@ async function main() {
       await page.screenshot({ path: path.join(output, 'admin-1440.png') });
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => document.querySelector('.admin-sidebar')?.getBoundingClientRect().right <= 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(await page.locator('.admin-sidebar').evaluate(element => element.getBoundingClientRect().right <= 0));
     if (process.env.WORKSPACE_SCREENSHOTS) await page.screenshot({ path: path.join(root, 'tmp', 'ui', 'workspace-redesign', 'admin-390.png') });

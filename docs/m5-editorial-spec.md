@@ -35,8 +35,21 @@ A projeção inicial foi aplicada em produção sem backfill, com o componente
 `editorial` em `20261014090000`. A versão geral `application` permanece em M4
 porque a M5 usa um componente de esquema independente e não altera as
 dependências académicas da aplicação.
-Como a execução ocorreu pelo SQL Editor, confirmar/reconciliar o histórico
-da CLI Supabase antes de uma futura execução automática das migrações.
+Como a execução ocorreu pelo SQL Editor, a versão `20261014090000` foi
+registada posteriormente em `supabase_migrations.schema_migrations`, após
+verificação das tabelas, índices, restrições, RLS e políticas em produção.
+O SQL da M5 não foi reaplicado. O ambiente não dispunha da CLI; foi usada
+apenas a inserção equivalente a `migration repair --status applied`.
+A M4 foi registada originalmente sob `20261229222039`. Após confirmar que o
+SQL remoto era exatamente o ficheiro local `20261013090000` acrescido apenas
+de uma quebra de linha final, o identificador do registo existente foi
+corrigido para `20261013090000`, preservando o SQL e os metadados. As versões
+M2 `20261004213604` e M3 `20261005020000`, cujas estruturas já estavam
+aplicadas, também foram registadas como aplicadas sem executar o respetivo
+SQL. O histórico terminou alinhado: 35 ficheiros locais e 35 versões remotas,
+sem diferenças de identificadores. Antes de automatizar `db push`, validar
+novamente com a CLI e rever o plano de execução, além das salvaguardas de
+produção.
 
 O backend editorial expõe rotas autenticadas em
 `/api/v1/admin/catalog-entries` para listar, criar, editar e pré-visualizar

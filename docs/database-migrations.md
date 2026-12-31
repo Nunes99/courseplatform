@@ -52,6 +52,14 @@ emite um certificado numa transação e não altera o esquema.
 19. `20261003060000_add_operational_alert_delivery.sql`: persiste o estado de alertas e evita notificações duplicadas.
 20. `20261003120000_schedule_operational_worker.sql`: agenda o executor operacional sem alterar o contrato estrutural da API.
 21. `20261004063506_add_multi_tenant_foundation.sql`: cria organizações e memberships, associa o contexto institucional aos cursos, sessões e âmbitos de revisão e preserva todos os IDs históricos na organização inicial.
+22. `20261004103000_add_tenant_session_guards.sql`: guarda de sessão por organização.
+23. `20261004180000_isolate_communication_by_organization.sql`: isola comunicação por organização.
+24. `20261004213604_complete_m2_tenant_isolation.sql`: completa o isolamento por inquilino (M2).
+25. `20261005020000_isolate_operational_jobs_by_organization.sql`: isola tarefas operacionais por organização (M3).
+26. `20261011120000_namespace_cache_and_search_by_organization.sql`: isola cache e pesquisa por organização.
+27. `20261012120000_add_platform_onboarding_foundation.sql`: base do onboarding de plataforma.
+28. `20261013090000_complete_m4_platform_management.sql`: completa a gestão de plataforma (M4).
+29. `20261014090000_m5_editorial_projection.sql`: projeção editorial do catálogo público (M5), em componente de esquema independente.
 
 A migração `20260926120000` foi aplicada ao projeto Supabase principal em 27 de
 setembro de 2026 e registada no histórico remoto. A validação posterior confirmou

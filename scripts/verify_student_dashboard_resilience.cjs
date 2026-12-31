@@ -79,6 +79,7 @@ async function configurePage(page) {
     const locationUrl = message.location().url || '';
     const external = locationUrl && new URL(locationUrl).origin !== baseOrigin;
     const expectedFallback = locationUrl && [
+      '/api/v1/auth/students/sessions',
       '/api/v1/students/me/home',
       '/favicon.ico',
     ].includes(new URL(locationUrl).pathname);
@@ -117,7 +118,7 @@ async function configurePage(page) {
       return route.fulfill(json({ success: true, data: dataByAction[payload.action] || {} }));
     }
 
-    const pathname = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+    const pathname = decodeURIComponent(url.pathname === '/' ? '/entrar.html' : url.pathname);
     const localPath = path.resolve(publicRoot, `.${pathname}`);
     if (!localPath.startsWith(`${publicRoot}${path.sep}`)) {
       return route.fulfill({ status: 404, body: 'Not found' });
@@ -139,21 +140,28 @@ async function validateViewport(browser, viewport) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
   const page = await context.newPage();
   const failures = await configurePage(page);
-  await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/entrar.html`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill('synthetic@example.test');
-  await page.getByLabel('Palavra-passe de acesso').fill('synthetic-password');
-  await page.getByRole('button', { name: 'Entrar na plataforma' }).click();
+  await page.getByLabel('Palavra-passe', { exact: true }).fill('synthetic-password');
+  await page.getByRole('button', { name: 'Entrar e continuar' }).click();
   try {
-    await page.getByRole('heading', { name: /Synthetic Student/ }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: 'Curso de validação' }).waitFor({ timeout: 10000 });
   } catch (error) {
     const bodyText = await page.locator('body').innerText();
     throw new Error(`${error.message}\nEstado da página:\n${bodyText}\nErros:\n${failures.join('\n')}`);
   }
-  await page.getByText('Programa: Curso de validação', { exact: true }).waitFor();
+  await page.getByText('QA-001 · 12 horas', { exact: true }).waitFor();
+  await page.locator('.student-learning-workspace .student-next-lesson').waitFor();
+  assert.equal(await page.getByRole('progressbar', { name: 'Progresso do curso' }).getAttribute('aria-valuenow'), '0');
   await page.getByText('Sem prazo futuro', { exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement?.matches('.student-topbar h1'));
   assert.equal(await page.locator('.student-nav a[href="#/"]').getAttribute('aria-current'), 'page');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
+  if (process.env.WORKSPACE_SCREENSHOTS) {
+    const output = path.join(root, 'tmp', 'ui', 'workspace-redesign');
+    await fs.mkdir(output, { recursive: true });
+    await page.screenshot({ path: path.join(output, `student-${viewport.width}.png`) });
+  }
   if (viewport.width <= 1024) {
     const menuButton = page.getByRole('button', { name: 'Abrir menu' });
     await menuButton.focus();
@@ -170,6 +178,9 @@ async function main() {
     executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   });
   try {
+    await validateViewport(browser, { width: 320, height: 720 });
+    await validateViewport(browser, { width: 768, height: 900 });
+    await validateViewport(browser, { width: 1024, height: 900 });
     await validateViewport(browser, { width: 1440, height: 900 });
     await validateViewport(browser, { width: 390, height: 844 });
   } finally {
