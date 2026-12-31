@@ -1029,6 +1029,19 @@ export class CoursePlatformApi {
       { action, expectedUpdatedAt });
   }
 
+  institutionProfile() {
+    return this.editorialRequest('GET', '/api/v1/admin/institution-profile');
+  }
+
+  institutionUpdateProfile(payload) {
+    return this.editorialRequest('PATCH', '/api/v1/admin/institution-profile', payload);
+  }
+
+  institutionSetListing(action, expectedUpdatedAt) {
+    return this.editorialRequest('POST', '/api/v1/admin/institution-profile/listing',
+      { action, expectedUpdatedAt });
+  }
+
   adminCreateCourseVersion(courseId) {
     return this.mutateAdmin('adminCreateCourseVersion', { courseId });
   }

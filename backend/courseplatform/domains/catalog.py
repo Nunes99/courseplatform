@@ -12,6 +12,7 @@ from ..reviewer_scopes import (
     require_course_scope,
     reviewer_course_predicate,
 )
+from .institutions import LEGACY_ORGANIZATION_ID, LOGO_SOURCE_SQL, media_config_key, public_logo_url
 
 
 ACTION_BINDINGS = (
@@ -60,7 +61,7 @@ def _public_institution(row: dict[str, Any]) -> dict[str, Any]:
         "displayName": row["display_name"],
         "headline": str(profile.get("headline") or ""),
         "description": str(profile.get("description") or ""),
-        "logoUrl": str(profile.get("logoUrl") or ""),
+        "logoUrl": public_logo_url(row) or str(profile.get("logoUrl") or ""),
         "websiteUrl": str(profile.get("websiteUrl") or ""),
     }
 
@@ -70,9 +71,9 @@ def public_institution_profile_action(payload: dict[str, Any], *, runtime: "Cata
     if not slug:
         raise ApiError("VALIDATION_ERROR", "A instituição não foi informada.")
     organization = runtime.fetch_one(
-        """
-        select slug, display_name, public_profile_json
-        from courseplatform.organizations
+        f"""
+        select o.slug, o.display_name, o.public_profile_json, {LOGO_SOURCE_SQL} as logo_source
+        from courseplatform.organizations o
         where lower(slug) = %s
           and status = 'ACTIVE'
           and public_listing_status = 'PUBLISHED'
@@ -89,9 +90,10 @@ def public_institution_catalog_action(payload: dict[str, Any], *, runtime: "Cata
     if not slug:
         raise ApiError("VALIDATION_ERROR", "A instituição não foi informada.")
     organization = runtime.fetch_one(
-        """
-        select organization_id, slug, display_name, public_profile_json
-        from courseplatform.organizations
+        f"""
+        select o.organization_id, o.slug, o.display_name, o.public_profile_json,
+               {LOGO_SOURCE_SQL} as logo_source
+        from courseplatform.organizations o
         where lower(slug) = %s
           and status = 'ACTIVE'
           and public_listing_status = 'PUBLISHED'
@@ -192,45 +194,56 @@ def public_course_config_action(payload: dict[str, Any], *, runtime: CatalogRunt
                     "lessons": []})
 
 
-def read_media_config_action(course_id: str, *, runtime: CatalogRuntime):
-    fetch_one = runtime.fetch_one
-    get_settings = runtime.get_settings
-    key = f"MEDIA_CONFIG:{course_id or get_settings().default_course_id}"
-    row = fetch_one("select value from courseplatform.settings where key = %s", (key,))
-    if not row:
-        row = fetch_one("select value from courseplatform.settings where key = 'MEDIA_CONFIG'")
-    if not row or not row.get("value"):
-        return {"logoUrl": "", "videos": []}
+def _read_media_config(find_one, course_id: str, organization_id: str) -> dict[str, Any]:
+    """Resolve media inside one institution; only the initial one inherits legacy keys."""
+    if not organization_id:
+        course = find_one(
+            "select organization_id from courseplatform.courses where course_id = %s", (course_id,)
+        )
+        organization_id = str((course or {}).get("organization_id") or LEGACY_ORGANIZATION_ID)
+    keys = [media_config_key(organization_id)]
+    if organization_id == LEGACY_ORGANIZATION_ID:
+        keys += [f"MEDIA_CONFIG:{course_id}", "MEDIA_CONFIG"]
+    row = find_one(
+        """select value from courseplatform.settings where key = any(%s)
+            order by array_position(%s::text[], key) limit 1""",
+        (keys, keys),
+    )
     try:
-        return json.loads(row["value"])
+        media = json.loads((row or {}).get("value") or "{}")
     except json.JSONDecodeError:
-        return {"logoUrl": "", "videos": []}
+        media = {}
+    return {"logoUrl": "", "videos": [], **(media if isinstance(media, dict) else {})}
 
 
-def read_media_config_with_conn_action(conn, course_id: str, *, runtime: CatalogRuntime):
-    get_settings = runtime.get_settings
-    key = f"MEDIA_CONFIG:{course_id or get_settings().default_course_id}"
-    row = conn.execute("select value from courseplatform.settings where key = %s", (key,)).fetchone()
-    if not row:
-        row = conn.execute("select value from courseplatform.settings where key = 'MEDIA_CONFIG'").fetchone()
-    if not row or not row.get("value"):
-        return {"logoUrl": "", "videos": []}
-    try:
-        return json.loads(row["value"])
-    except json.JSONDecodeError:
-        return {"logoUrl": "", "videos": []}
+def read_media_config_action(course_id: str, organization_id: str = "", *, runtime: CatalogRuntime):
+    return _read_media_config(
+        runtime.fetch_one, course_id or runtime.get_settings().default_course_id, organization_id
+    )
 
 
-def persist_media_config_action(conn, media: dict[str, Any], *, runtime: CatalogRuntime):
+def read_media_config_with_conn_action(
+    conn, course_id: str, organization_id: str = "", *, runtime: CatalogRuntime
+):
+    return _read_media_config(
+        lambda query, params: conn.execute(query, params).fetchone(),
+        course_id or runtime.get_settings().default_course_id,
+        organization_id,
+    )
+
+
+def persist_media_config_action(
+    conn, media: dict[str, Any], organization_id: str, *, runtime: CatalogRuntime
+):
     conn.execute(
         """
         insert into courseplatform.settings (key, value, value_type, description, updated_at)
-        values ('MEDIA_CONFIG', %s, 'JSON', 'Logotipo e galeria de vídeos da plataforma.', now())
+        values (%s, %s, 'JSON', 'Logotipo e galeria de vídeos da instituição.', now())
         on conflict (key) do update
         set value = excluded.value, value_type = excluded.value_type,
             description = excluded.description, updated_at = excluded.updated_at
         """,
-        (json.dumps(media),),
+        (media_config_key(organization_id), json.dumps(media)),
     )
 
 
@@ -271,7 +284,7 @@ def student_media_config_action(payload: dict[str, Any], *, runtime: CatalogRunt
         ).fetchone()
         if not course:
             raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
-        media = read_media_config_with_conn(conn, course_id)
+        media = read_media_config_with_conn(conn, course_id, session["organization_id"])
     return success({"mediaConfig": student_visible_media(media, student)})
 
 
@@ -292,9 +305,12 @@ def admin_media_config_action(payload: dict[str, Any], *, runtime: CatalogRuntim
     success = runtime.success
     admin = admin_from_context(admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"}))
     course_id = payload.get("courseId") or get_settings().default_course_id
-    with runtime.connection() as conn:
-        require_course_scope(conn, admin, course_id)
-    media = read_media_config(course_id)
+    # Media belongs to the session's institution, which may not own the default course.
+    organization_id = admin_organization_id(admin)
+    if (admin.get("role") or "").upper() == "REVIEWER":
+        with runtime.connection() as conn:
+            require_course_scope(conn, admin, course_id)
+    media = read_media_config(course_id, organization_id)
     return success({"mediaConfig": media})
 
 
@@ -1908,9 +1924,11 @@ def admin_save_media_config_action(payload: dict[str, Any], *, runtime: CatalogR
         raise ApiError("INVALID_MEDIA_CONFIG", "Configuração de media inválida.")
     media["logoUrl"] = normalize_brand_logo_url(media.get("logoUrl"))
     media.setdefault("videos", [])
+    organization_id = admin_organization_id(admin)
     with connection() as conn:
-        persist_media_config(conn, media)
-        audit(conn, "ADMIN", admin["admin_id"], "MEDIA_CONFIG_SAVED", "SETTING", "MEDIA_CONFIG")
+        persist_media_config(conn, media, organization_id)
+        audit(conn, "ADMIN", admin["admin_id"], "MEDIA_CONFIG_SAVED", "SETTING",
+              media_config_key(organization_id))
         conn.commit()
     return success({"mediaConfig": media})
 

@@ -21,7 +21,7 @@ async function loadBrandFavicon() {
     const result = await api.publicMediaConfig();
     applyBrandFavicon(result.mediaConfig?.logoUrl || result.logoUrl || '');
   } catch {
-    applyBrandFavicon(localStorage.getItem('lssLogoUrl') || '');
+    applyBrandFavicon('');
   }
 }
 
