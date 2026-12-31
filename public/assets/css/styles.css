@@ -4426,6 +4426,10 @@ input[type="search"] {
   box-shadow: var(--shadow-soft);
 }
 
+.institution-profile-panel { margin-bottom: 24px; }
+.institution-profile-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.institution-profile-head p { margin: 4px 0 0; color: var(--muted); }
+
 .brand-preview-card {
   display: flex;
   align-items: center;

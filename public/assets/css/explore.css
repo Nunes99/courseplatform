@@ -94,3 +94,16 @@ h1 { margin: 0; max-width: 22ch; font-size: clamp(28px, 3vw, 36px); font-weight:
   .explore-header nav a:first-child { display: none; }
   .explore-entry { padding: 16px; }
 }
+/* Lista pública de instituições */
+.institution-search { display: grid; gap: 8px; margin-bottom: 20px; font-size: 13px; font-weight: 600; }
+.institution-search > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.institution-search input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--input-bg); color: var(--text); }
+.institution-search button { min-height: 44px; padding: 8px 16px; border: 1px solid #00365b; border-radius: 6px; background: #00365b; color: #fff8e4; font-weight: 600; cursor: pointer; }
+.institution-entry h2 { margin: 16px 0 0; font-size: 19px; overflow-wrap: anywhere; }
+.institution-entry .institution-logo { width: 64px; height: 64px; font-size: 26px; }
+:root[data-theme="dark"] .institution-search button { background: #eac78b; border-color: #eac78b; color: #00365b; }
+@media (max-width: 420px) {
+  .explore-header-inner { flex-wrap: wrap; }
+  .explore-header nav { width: 100%; justify-content: space-between; }
+  .explore-header nav a:first-child { display: inline-flex; }
+}

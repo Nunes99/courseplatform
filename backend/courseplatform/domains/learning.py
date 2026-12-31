@@ -499,7 +499,7 @@ def student_home_action(payload: dict[str, Any], *, runtime: LearningRuntime):
             selected_enrollment_id,
             organization_id,
         )
-        media = read_media_config_with_conn(conn, selected_course_id)
+        media = read_media_config_with_conn(conn, selected_course_id, organization_id)
     return success({
         "student": public_student(student),
         "courses": courses,
