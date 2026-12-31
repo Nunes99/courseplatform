@@ -6343,13 +6343,20 @@ async function setEnrollmentStatus(studentId, button, overlay) {
   if (!confirmAdminAction(question)) return;
   setBusy(button, true, 'A guardar...');
   try {
-    await api.adminSetEnrollmentStatus(button.dataset.enrollmentId, status);
+    const { enrollment } = await api.adminSetEnrollmentStatus(button.dataset.enrollmentId, status);
     showToast(status === 'CANCELLED' ? 'Matrícula cancelada.' : 'Matrícula reativada.', 'success');
-    const details = await api.adminStudentDetails(studentId, { force: true });
     state.students = state.students.map((record) => record.student?.studentId === studentId
-      ? { ...record, enrollments: details.enrollments || [] }
+      ? {
+        ...record,
+        enrollments: (record.enrollments || []).map((item) =>
+          item.enrollmentId === enrollment.enrollmentId ? { ...item, ...enrollment } : item)
+      }
       : record);
-    if (overlay.isConnected) renderStudentDetailsOverlay(overlay, details);
+    // A ficha reabre com dados novos; se falhar a leitura, não fica o estado antigo no ecrã.
+    if (overlay.isConnected) {
+      overlay.remove();
+      showStudentDetailsV2(studentId);
+    }
   } catch (error) {
     setBusy(button, false);
     handleAdminError(error);

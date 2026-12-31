@@ -406,6 +406,8 @@ class InstitutionIsolationTests(unittest.TestCase):
             self._denied("ATTEMPT_NOT_EDITABLE", actions.editable_attempt, conn, "ATT-A", "STU-A", ORG_A)
             session = actions.create_session(conn, "STU-A", organization_id=ORG_A)
             conn.commit()
+        self._denied("ATTEMPT_NOT_FOUND", actions.ACTIONS["getAttemptStatus"],
+                     {"sessionToken": session["token"], "attemptId": "ATT-A"})
         for extra in ({}, {"enrollmentId": enrollment_id}):
             self._denied("LESSON_LOCKED", actions.ACTIONS["startAttempt"],
                          {"sessionToken": session["token"], "lessonId": "LESSON-A", **extra})

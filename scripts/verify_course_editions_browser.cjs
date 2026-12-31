@@ -352,10 +352,7 @@ async function main() {
     );
 
     await form.waitFor({ state: 'detached' });
-    await page.evaluate(() => {
-      document.querySelectorAll('.dialog-overlay').forEach((node) => node.remove());
-      window.__qaStudentDetails('STU-QA');
-    });
+    await page.evaluate(() => { window.__qaStudentDetails('STU-QA'); });
     const card = page.locator('.student-detail-dialog .student-enrollment-card');
     await card.getByRole('button', { name: 'Cancelar matrícula' }).click();
     await card.getByText('Cancelada', { exact: true }).waitFor();
