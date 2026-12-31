@@ -204,7 +204,7 @@ class InstitutionProfileIsolationTests(unittest.TestCase):
         actions.dispatch("adminSaveMediaConfig", {"adminToken": "token-b", "mediaConfig": {
             "logoUrl": logo, "videos": [{"id": "VIDEO-B"}]}})
         self.assertEqual([{"id": "VIDEO-A"}], media("a")["videos"])
-        for course, expected in (("COURSE-A", legacy_logo), ("COURSE-B", logo)):
+        for course, expected in (("COURSE-A", legacy_logo), ("COURSE-B", "")):
             public = actions.dispatch("publicMediaConfig", {"courseId": course})["data"]["mediaConfig"]
             self.assertEqual({"logoUrl": expected, "videos": []}, public)
 
@@ -213,6 +213,8 @@ class InstitutionProfileIsolationTests(unittest.TestCase):
         for key in ("a", "b"):
             self._save(key, description="Descrição")
             self._listing(key, "PUBLISH")
+        public = actions.dispatch("publicMediaConfig", {"courseId": "COURSE-B"})["data"]["mediaConfig"]
+        self.assertEqual({"logoUrl": logo, "videos": []}, public)
         response = self.client.get(path)
         self.assertEqual((200, "image/png", logo_bytes),
                          (response.status_code, response.headers["content-type"], response.content))

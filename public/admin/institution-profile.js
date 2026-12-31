@@ -47,26 +47,30 @@ export async function renderInstitutionProfile(container, api) {
 }
 
 
-function show(container, api, initialProfile) {
+function show(container, api, initialProfile, unsaved = {}) {
   let profile = initialProfile;
+  let busy = false;
   container.innerHTML = template(profile);
   const form = container.querySelector('form');
+  Object.entries(unsaved).forEach(([name, value]) => { form.elements[name].value = value; });
 
   const save = async () => {
     const values = Object.fromEntries(new FormData(form));
     ({ profile } = await api.institutionUpdateProfile({ ...values, expectedUpdatedAt: profile.updatedAt }));
   };
   // Em caso de erro o formulário mantém-se, para não perder o texto escrito.
-  const run = async (button, operation, message) => {
-    if (!form.reportValidity()) return;
+  const run = async (button, operation, message, keepUnsaved = false) => {
+    if (busy || (!keepUnsaved && !form.reportValidity())) return;
+    busy = true;
     setBusy(button, true, 'A guardar…');
     try {
       await operation();
-      show(container, api, profile);
+      show(container, api, profile, keepUnsaved ? Object.fromEntries(new FormData(form)) : {});
       showToast(message, 'success');
     } catch (error) {
       showToast(error.message, 'error');
       setBusy(button, false);
+      busy = false;
     }
   };
 
@@ -80,7 +84,7 @@ function show(container, api, initialProfile) {
       if (!window.confirm('Retirar a instituição? O perfil e os cursos deixam de aparecer no catálogo público.')) return;
       run(listing, async () => {
         ({ profile } = await api.institutionSetListing('HIDE', profile.updatedAt));
-      }, 'Instituição retirada da lista pública.');
+      }, 'Instituição retirada da lista pública.', true);
       return;
     }
     run(listing, async () => {
