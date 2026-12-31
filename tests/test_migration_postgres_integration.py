@@ -802,6 +802,7 @@ class PostgresMigrationIntegrationTests(unittest.TestCase):
             {"external_enrollment_url": url},
             {"price_kind": "PAID"},
             {"price_kind": "PAID", "price_amount": 0, "price_currency": "MZN"},
+            {"price_kind": "PAID", "price_amount": float("nan"), "price_currency": "MZN"},
             {"price_kind": "PAID", "price_amount": 2500},
             {"price_kind": "FREE", "price_amount": 2500, "price_currency": "MZN"},
             {"price_amount": 2500, "price_currency": "MZN"},

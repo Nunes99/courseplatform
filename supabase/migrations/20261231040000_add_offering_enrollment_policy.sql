@@ -41,7 +41,8 @@ alter table courseplatform.course_offerings
       (price_kind is null or price_kind in ('FREE', 'PAID', 'ON_REQUEST'))
       and (price_kind is not distinct from 'PAID') = (price_amount is not null)
       and (price_kind is not distinct from 'PAID') = (price_currency is not null)
-      and (price_amount is null or price_amount > 0)
+      -- NaN é maior do que qualquer número no PostgreSQL; tem de ser recusado à parte.
+      and (price_amount is null or (price_amount > 0 and price_amount <> 'NaN'))
       and (price_currency is null or price_currency ~ '^[A-Z]{3}$')
     ),
   add constraint course_offerings_open_is_free_check
