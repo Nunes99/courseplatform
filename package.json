@@ -31,6 +31,6 @@
     "qa:institution-profile": "node scripts/verify_institution_profile_browser.cjs"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.66.1"
   }
 }
