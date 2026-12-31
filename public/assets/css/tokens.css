@@ -49,6 +49,9 @@
   --related-gap: 8px;
   --responsive-gutter: clamp(16px, 2.5vw, 32px);
   --responsive-gutter-compact: clamp(12px, 3.8vw, 18px);
+  --motion-fast: 140ms;
+  --motion-control: 200ms;
+  --motion-enter: cubic-bezier(.2, .8, .2, 1);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

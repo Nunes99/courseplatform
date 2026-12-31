@@ -84,13 +84,13 @@ def _unavailable(not_found: bool = True) -> HTMLResponse:
 
 @router.get("/explorar")
 async def explore_page():
-    return _page("explorar.html", "Explorar cursos · CoursePlatform",
+    return _page("explorar.html", "Explorar cursos · LMTWEB",
                  "Explore cursos publicados pelas instituições da plataforma.", "/explorar")
 
 
 @router.get("/instituicoes")
 async def institutions_page():
-    return _page("instituicoes.html", "Instituições · CoursePlatform",
+    return _page("instituicoes.html", "Instituições · LMTWEB",
                  "Conheça as instituições que publicam cursos na plataforma.", "/instituicoes")
 
 
@@ -115,7 +115,7 @@ async def institution_page(organization_slug: str):
         if value:
             marker = f'<p id="{element_id}" class="{css_class}" hidden></p>'
             replacements[marker] = f'<p id="{element_id}" class="{css_class}">{html.escape(str(value))}</p>'
-    return _page("instituicao.html", f"{name} · CoursePlatform", summary,
+    return _page("instituicao.html", f"{name} · LMTWEB", summary,
                  f"/instituicoes/{organization_slug}", replacements,
                  {"@context": "https://schema.org", "@type": "Organization", "name": name,
                   "description": summary, "url": catalog_origin() + f"/instituicoes/{organization_slug}"})
@@ -146,11 +146,18 @@ async def course_page(organization_slug: str, entry_slug: str):
         '<article id="courseContent" class="public-course" hidden>':
             '<article id="courseContent" class="public-course">',
         '<h1 id="courseTitle"></h1>': f'<h1 id="courseTitle">{html.escape(title)}</h1>',
+        '<a id="crumbInstitution" href="/instituicoes">Instituições</a>':
+            f'<a id="crumbInstitution" href="/instituicoes/{organization_slug}">'
+            f'{html.escape(str(entry.get("organizationName") or "Instituição"))}</a>',
+        '<li id="crumbCourse" aria-current="page">Curso</li>':
+            f'<li id="crumbCourse" aria-current="page">{html.escape(title)}</li>',
+        '<a id="courseProfile" class="public-course-cta" href="/instituicoes">':
+            f'<a id="courseProfile" class="public-course-cta" href="/instituicoes/{organization_slug}">',
         '<a id="courseInstitution" href="/explorar"></a>':
             f'<a id="courseInstitution" href="/instituicoes/{organization_slug}">'
             f'{html.escape(str(entry.get("organizationName") or "Instituição"))}</a>',
-        '<a id="courseLogin" class="public-course-cta" href="/">':
-            f'<a id="courseLogin" class="public-course-cta" href="/?{html.escape(urlencode({"returnTo": path}), quote=True)}">',
+        '<a id="courseLogin" class="public-course-login" href="/">':
+            f'<a id="courseLogin" class="public-course-login" href="/?{html.escape(urlencode({"returnTo": path}), quote=True)}">',
     }
     for element_id, css_class, value in (("courseSummary", "public-course-summary", entry.get("summary")),
                                          ("courseDescription", "", entry.get("description")),
@@ -164,7 +171,7 @@ async def course_page(organization_slug: str, entry_slug: str):
                 section = "courseDescriptionSection" if element_id == "courseDescription" else "courseAudienceSection"
                 replacements[f'<section id="{section}" class="public-course-section" hidden>'] = (
                     f'<section id="{section}" class="public-course-section">')
-    return _page("curso-publico.html", f"{title} · CoursePlatform", summary,
+    return _page("curso-publico.html", f"{title} · LMTWEB", summary,
                  path, replacements,
                  {"@context": "https://schema.org", "@type": "Course", "name": title,
                   "description": summary, "url": catalog_origin() + path,

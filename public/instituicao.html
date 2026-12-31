@@ -11,17 +11,32 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/explore.css">
   <link rel="stylesheet" href="/assets/css/public-refresh.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
+  <script>document.documentElement.classList.add('js'); document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
   <script type="module" src="/institution.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
-  <header class="explore-header"><div class="explore-header-inner">
-    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">L</span><span class="explore-brand-copy"><strong>LMTWEB</strong><small>Catálogo de formação</small></span></a>
-    <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a href="/instituicoes">Instituições</a><a class="explore-signin" href="/">Entrar</a></nav>
-  </div></header>
+  <header class="explore-header">
+    <div class="explore-header-inner">
+      <a class="explore-brand" href="/explorar">
+        <span class="explore-brand-mark" aria-hidden="true">L</span><span class="explore-brand-copy"><strong>LMTWEB</strong><small>Catálogo de formação</small></span>
+      </a>
+      <form class="header-search" action="/explorar" method="get" role="search">
+        <label class="visually-hidden" for="headerSearch">Pesquisar no catálogo</label>
+        <input id="headerSearch" name="q" type="search" maxlength="100" placeholder="Pesquisar cursos">
+        <button type="submit" aria-label="Pesquisar no catálogo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      </form>
+      <a class="header-search-link" href="/explorar#search" aria-label="Pesquisar cursos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></a>
+      <button id="menuToggle" class="menu-toggle" type="button" aria-controls="siteMenu" aria-expanded="false">Menu</button>
+      <nav id="siteMenu" aria-label="Navegação principal">
+        <a href="/explorar">Cursos</a>
+        <a href="/instituicoes">Instituições</a>
+        <a class="explore-signin" href="/">Entrar</a>
+      </nav>
+    </div>
+  </header>
   <main id="conteudo" class="explore-shell">
-    <a class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao catálogo</a>
+    <a id="backToCatalog" class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg><span>Voltar ao catálogo</span></a>
     <header class="institution-intro" aria-labelledby="institution-title">
       <div id="institutionLogo" class="institution-logo" aria-hidden="true"></div>
       <div><p class="eyebrow">Instituição</p><h1 id="institution-title">A carregar instituição…</h1>
@@ -29,9 +44,13 @@
       </div>
     </header>
     <div class="institution-layout">
-    <section class="institution-courses" aria-labelledby="courses-title">
+    <section id="resultados" class="institution-courses" aria-labelledby="courses-title">
       <div class="explore-results-head"><div><p class="eyebrow">Formação</p><h2 id="courses-title">Cursos publicados</h2></div>
         <p id="resultCount" role="status" aria-live="polite">A carregar…</p></div>
+      <form id="institutionCourseSearch" class="institution-search" method="get" role="search" hidden>
+        <label for="institutionQuery">Pesquisar nos cursos desta instituição</label>
+        <div><input id="institutionQuery" name="q" type="search" maxlength="100"><button type="submit">Pesquisar</button></div>
+      </form>
       <div id="resultState" class="explore-state" role="status">A procurar cursos publicados…</div>
       <ul id="resultList" class="explore-list" aria-label="Cursos da instituição" hidden></ul>
       <nav id="resultPages" class="explore-pages" aria-label="Páginas de resultados" hidden></nav>
