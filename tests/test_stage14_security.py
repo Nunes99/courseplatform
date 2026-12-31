@@ -109,6 +109,16 @@ class Stage14SecurityTests(unittest.TestCase):
         findings = check_bandit_baseline.compare_reports(baseline, current)
         self.assertEqual(1, len(findings))
 
+    def test_bandit_baseline_keeps_dot_directories_apart(self):
+        finding = {"test_id": "B608", "issue_severity": "MEDIUM", "issue_confidence": "MEDIUM"}
+        baseline = {"results": [{**finding, "filename": "./tools/x.py"}]}
+        self.assertEqual([], check_bandit_baseline.compare_reports(
+            baseline, {"results": [{**finding, "filename": "tools\\x.py"}]}
+        ))
+        self.assertEqual(1, len(check_bandit_baseline.compare_reports(
+            baseline, {"results": [{**finding, "filename": ".tools/x.py"}]}
+        )))
+
     def _bandit_report(self, root, source, *lines):
         (root / "query.py").write_text(source, encoding="utf-8")
         return check_bandit_baseline.with_context({"results": [

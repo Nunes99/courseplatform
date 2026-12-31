@@ -17,7 +17,7 @@ FindingKey = tuple[str, str, str, str, str, str]
 
 
 def _normalized_path(value: object) -> str:
-    return str(value or "").replace("\\", "/").lstrip("./")
+    return str(value or "").replace("\\", "/").removeprefix("./")
 
 
 def _enclosing_function(tree: ast.AST, line: int) -> str:
