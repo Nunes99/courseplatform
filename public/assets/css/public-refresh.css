@@ -134,3 +134,112 @@ body { min-height: 100vh; display: flex; flex-direction: column; background: var
 }
 @media (max-width: 380px) { .explore-brand-copy small { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .explore-header nav a, .explore-hero-search-field button, .explore-entry, .explore-filter-actions button, .explore-state button { transition: none; } }
+
+/* Componentes comuns da descoberta pública. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.explore-results, .institution-courses { scroll-margin-top: 92px; }
+.header-search { flex: 0 1 360px; min-width: 0; display: flex; margin-left: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--input-bg); }
+.header-search:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.header-search input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 12px; border: 0; outline: 0; background: transparent; color: var(--text); }
+.header-search input::placeholder { color: var(--muted); }
+.header-search button { display: grid; place-items: center; width: 44px; border: 0; background: transparent; color: var(--accent-text); cursor: pointer; }
+.header-search svg, .header-search-link svg { width: 20px; height: 20px; }
+.header-search-link, .menu-toggle { display: none; }
+
+.result-types { display: flex; gap: 24px; margin-bottom: 28px; border-bottom: 1px solid var(--line); }
+.result-types a { display: inline-flex; min-height: 44px; align-items: center; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 600; text-decoration: none; transition: color var(--motion-fast), border-color var(--motion-fast); }
+.result-types a:hover { color: var(--text); }
+.result-types a[aria-current="page"] { border-color: var(--accent); color: var(--text); }
+
+.explore-results-head h1, .explore-results-head h2 { overflow-wrap: anywhere; }
+.explore-results-head > div { min-width: 0; }
+.explore-results-head #resultCount { margin-top: 4px; text-align: left; }
+.explore-sort { display: flex; flex: none; align-items: center; gap: 12px; }
+.explore-sort label { color: var(--muted); font-size: 13px; }
+.explore-sort select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--input-bg); color: var(--text); }
+.field-error { margin: 4px 0 0; color: var(--danger); font-size: 13px; font-weight: 600; }
+.explore-filters [aria-invalid="true"] { border-color: var(--danger); }
+
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.active-filters ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.active-filters li { min-width: 0; }
+.active-filters li a { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 6px; background: var(--accent-soft); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; transition: background var(--motion-fast); }
+.active-filters li a:hover { background: var(--surface-strong); }
+.active-filters li span { font-size: 18px; line-height: 1; }
+.active-filters-clear { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-text); font-size: 13px; font-weight: 600; text-underline-offset: 4px; }
+
+.explore-entry h3, .institution-entry h2 { overflow-wrap: anywhere; }
+.explore-entry .explore-summary { display: -webkit-box; margin-bottom: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.explore-meta { display: grid; gap: 4px; width: 100%; }
+.explore-meta > div { display: flex; justify-content: space-between; gap: 12px; }
+.explore-meta dt { flex: none; }
+.explore-meta dd { min-width: 0; margin: 0; color: var(--text); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.institution-entry { grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; min-height: 0; }
+.institution-entry .institution-logo { width: 72px; height: 72px; }
+.institution-entry h2 { margin: 0; font-size: 19px; }
+.institution-entry h2 a { text-decoration: none; }
+.institution-entry h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.institution-entry .explore-summary { margin-top: 8px; }
+.institution-course-count { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.explore-list:not([aria-busy]) > li { animation: catalog-enter var(--motion-control) var(--motion-enter); }
+
+.explore-state.is-loading { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.explore-state strong { color: var(--text); font-size: 17px; }
+.explore-state p { margin: 4px 0 0; }
+.explore-state-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 16px; }
+.explore-state-actions button { margin: 0; }
+.explore-state-actions a { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-text); font-weight: 600; text-underline-offset: 4px; }
+.explore-skeleton .explore-entry-main { display: grid; align-content: center; gap: 14px; }
+.explore-skeleton span { display: block; height: 14px; border-radius: 4px; background: var(--surface-strong); animation: catalog-wait 1.2s ease-in-out 3; }
+.explore-skeleton span:nth-child(1) { width: 28%; }
+.explore-skeleton span:nth-child(2) { width: 62%; height: 20px; }
+.explore-skeleton span:nth-child(3) { width: 90%; }
+
+.explore-pages { flex-wrap: wrap; align-items: center; gap: 12px; }
+.explore-page-current { padding: 0 8px; color: var(--muted); font-size: 14px; }
+
+.breadcrumb ol { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 13px; }
+.breadcrumb li { min-width: 0; overflow-wrap: anywhere; }
+.breadcrumb li + li::before { content: "/"; margin: 0 8px; }
+.breadcrumb a { color: var(--accent-text); text-underline-offset: 3px; }
+.institution-layout.is-single { grid-template-columns: minmax(0, 1fr); }
+.institution-website { overflow-wrap: anywhere; }
+.public-course-section:not([hidden]) ~ .public-course-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+.public-course-section { margin-top: 0; padding-top: 0; border-top: 0; }
+.course-masthead .public-course-facts > div:last-child { border-right: 0; }
+.public-course-aside .course-access { margin: 24px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.public-course-login { display: inline-flex; min-height: 44px; align-items: center; color: var(--accent-text); font-weight: 600; text-underline-offset: 4px; }
+
+@keyframes catalog-enter { from { opacity: 0; } }
+@keyframes catalog-wait { 50% { opacity: .45; } }
+
+@media (max-width: 760px) {
+  .header-search { display: none; }
+  .explore-header-inner { flex-wrap: wrap; gap: 8px; }
+  .header-search-link { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; border-radius: 6px; color: var(--accent-text); }
+  .js .menu-toggle { display: inline-flex; min-width: 68px; min-height: 44px; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .explore-header nav { width: 100%; }
+  .js .explore-header nav { display: none; }
+  .js .explore-header nav.is-open { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); animation: menu-enter var(--motion-control) var(--motion-enter); }
+  .js .explore-header nav .explore-signin { justify-content: center; }
+  .explore-results-head { gap: 12px; }
+  .explore-sort { width: 100%; }
+  .explore-sort select { flex: 1; min-width: 0; }
+  .explore-entry-side { flex-direction: column; align-items: stretch; margin-top: 16px; }
+  .explore-entry-action { align-self: flex-start; }
+  .explore-meta > div { justify-content: flex-start; }
+  .explore-meta dt { width: 110px; }
+  .explore-meta dd { text-align: left; }
+  .institution-entry { grid-template-columns: 56px minmax(0, 1fr); gap: 8px 16px; align-items: start; }
+  .institution-entry .institution-logo { width: 56px; height: 56px; font-size: 22px; }
+  .institution-entry .explore-entry-action { grid-column: 2; }
+  .public-course-main { width: 100%; }
+  .public-course-facts { display: grid; }
+  .institution-search input { flex-basis: 130px; }
+  .public-course-facts > div { border-right: 0; }
+}
+@keyframes menu-enter { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .explore-list > li, .explore-skeleton span, .js .explore-header nav.is-open { animation: none !important; }
+  .result-types a, .active-filters li a { transition: none; }
+}

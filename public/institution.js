@@ -1,117 +1,82 @@
+import { countLabel, fetchCatalog, fillLogo, renderCourse, renderPages, safeWebUrl,
+  setupReturnLink, showItems, showLoading, showMessage } from './public-ui.js';
+
 const slug = location.pathname.split('/').filter(Boolean)[1] || '';
-const cursor = new URLSearchParams(location.search).get('cursor') || '';
+const path = `institutions/${encodeURIComponent(slug)}`;
+const params = new URLSearchParams(location.search);
+const query = params.get('q')?.trim() || '';
 const title = document.querySelector('#institution-title');
-const headline = document.querySelector('#institutionHeadline');
-const description = document.querySelector('#institutionDescription');
-const website = document.querySelector('#institutionWebsite');
-const logo = document.querySelector('#institutionLogo');
-const state = document.querySelector('#resultState');
 const count = document.querySelector('#resultCount');
-const list = document.querySelector('#resultList');
-const pages = document.querySelector('#resultPages');
-
-function safeWebUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : '';
-  } catch { return ''; }
-}
-
-function safeImageUrl(value) {
-  try {
-    const url = new URL(value, location.origin);
-    return url.protocol === 'https:' || url.origin === location.origin ? url.href : '';
-  } catch { return ''; }
-}
+const search = document.querySelector('#institutionCourseSearch');
+const view = {
+  state: document.querySelector('#resultState'),
+  list: document.querySelector('#resultList'),
+  pages: document.querySelector('#resultPages')
+};
 
 function renderInstitution(institution) {
   title.textContent = institution.displayName;
   document.title = `${institution.displayName} · LMTWEB`;
-  for (const [element, value] of [[headline, institution.headline], [description, institution.description]]) {
-    element.textContent = value || '';
-    element.hidden = !value;
+  for (const [id, value] of [['#institutionHeadline', institution.headline],
+    ['#institutionDescription', institution.description]]) {
+    const target = document.querySelector(id);
+    target.textContent = value || '';
+    target.hidden = !value;
   }
+  const website = document.querySelector('#institutionWebsite');
   const homepage = safeWebUrl(institution.websiteUrl);
-  if (homepage) { website.href = homepage; website.hidden = false; }
-  const image = safeImageUrl(institution.logoUrl);
-  if (image) {
-    const img = document.createElement('img');
-    img.src = image;
-    img.alt = '';
-    img.addEventListener('error', () => { logo.textContent = institution.displayName.slice(0, 1).toUpperCase(); });
-    logo.append(img);
-  } else logo.textContent = institution.displayName.slice(0, 1).toUpperCase();
-}
-
-function renderEntry(entry) {
-  const item = document.createElement('li');
-  item.className = 'explore-entry';
-  const main = document.createElement('div');
-  main.className = 'explore-entry-main';
-  const side = document.createElement('div');
-  side.className = 'explore-entry-side';
-  const heading = document.createElement('h3');
-  const link = document.createElement('a');
-  const courseHref = `/instituicoes/${encodeURIComponent(slug)}/cursos/${encodeURIComponent(entry.slug)}`;
-  link.href = courseHref;
-  link.textContent = entry.title || 'Curso';
-  heading.append(link);
-  const summary = document.createElement('p');
-  summary.className = 'explore-summary';
-  summary.textContent = entry.summary || entry.description || 'Informações adicionais disponíveis em breve.';
-  const meta = document.createElement('p');
-  meta.className = 'explore-meta';
-  meta.textContent = [entry.modality, entry.language?.toUpperCase(),
-    Number(entry.totalHours) > 0 ? `${Number(entry.totalHours)} horas` : ''].filter(Boolean).join(' · ');
-  const action = document.createElement('a');
-  action.className = 'explore-entry-action';
-  action.href = courseHref;
-  action.textContent = 'Ver curso';
-  main.append(heading, summary);
-  if (meta.textContent) side.append(meta);
-  side.append(action);
-  item.append(main, side);
-  return item;
+  website.hidden = !homepage;
+  if (homepage) {
+    website.href = homepage;
+    website.textContent = `Visitar ${new URL(homepage).hostname} (abre noutro separador)`;
+  }
+  document.querySelector('.institution-about').hidden = !institution.description && !homepage;
+  document.querySelector('.institution-layout').classList.toggle('is-single', !institution.description && !homepage);
+  fillLogo(document.querySelector('#institutionLogo'), institution);
 }
 
 async function load() {
+  count.textContent = 'A carregar…';
+  showLoading(view, 'A procurar cursos publicados…');
   try {
-    const institutionResponse = await fetch(`/api/v1/catalog/institutions/${encodeURIComponent(slug)}`);
-    const institutionData = await institutionResponse.json();
-    if (!institutionResponse.ok || !institutionData.success || !institutionData.data?.institution) {
-      throw new Error('NOT_FOUND');
+    renderInstitution((await fetchCatalog(path)).data.institution);
+    const request = new URLSearchParams({ limit: '12' });
+    if (query) request.set('q', query);
+    if (params.get('cursor')) request.set('cursor', params.get('cursor'));
+    const { data } = await fetchCatalog(`${path}/entries?${request}`);
+    if (!Array.isArray(data.entries)) throw new Error('CATALOG_UNAVAILABLE');
+    if (!data.entries.length && params.get('cursor')) throw new Error('CATALOG_CURSOR_INVALID');
+    count.textContent = countLabel(data.entries.length, 'curso', 'cursos', params, data.nextCursor);
+    search.hidden = !query && !data.nextCursor && !params.get('cursor') && data.entries.length < 2;
+    if (!data.entries.length) {
+      showMessage(view, query ? 'Nenhum curso desta instituição corresponde à pesquisa.'
+        : 'Esta instituição ainda não tem cursos publicados.', '',
+      [query ? { label: 'Ver todos os cursos da instituição', href: location.pathname }
+        : { label: 'Explorar outros cursos', href: '/explorar' }]);
+      return;
     }
-    renderInstitution(institutionData.data.institution);
-    const query = new URLSearchParams({ limit: '12' });
-    if (cursor) query.set('cursor', cursor);
-    const entriesResponse = await fetch(`/api/v1/catalog/institutions/${encodeURIComponent(slug)}/entries?${query}`);
-    const entriesData = await entriesResponse.json();
-    if (!entriesResponse.ok || !entriesData.success || !Array.isArray(entriesData.data?.entries)) {
-      throw new Error('ENTRIES_UNAVAILABLE');
-    }
-    const entries = entriesData.data.entries;
-    list.replaceChildren(...entries.map(renderEntry));
-    list.hidden = entries.length === 0;
-    state.hidden = entries.length > 0;
-    state.textContent = entries.length ? '' : 'Esta instituição ainda não tem cursos publicados.';
-    count.textContent = `${entries.length} ${entries.length === 1 ? 'curso nesta página' : 'cursos nesta página'}`;
-    if (entriesData.data.nextCursor) {
-      const next = new URL(location.href);
-      next.searchParams.set('cursor', entriesData.data.nextCursor);
-      const link = document.createElement('a');
-      link.href = next.pathname + next.search;
-      link.textContent = 'Página seguinte';
-      pages.replaceChildren(link);
-      pages.hidden = false;
-    } else pages.hidden = true;
+    showItems(view, data.entries.map((entry, index) => renderCourse(entry, index,
+      { organizationSlug: slug, showInstitution: false })));
+    renderPages(view.pages, params, data.nextCursor);
   } catch (error) {
-    if (error.message === 'NOT_FOUND') title.textContent = 'Instituição não encontrada';
     count.textContent = 'Indisponível';
-    state.hidden = false;
-    state.textContent = error.message === 'NOT_FOUND'
-      ? 'Esta instituição não está disponível no catálogo público.'
-      : 'Não foi possível carregar os cursos desta instituição. Atualize a página para tentar novamente.';
+    if (error.status === 404) {
+      title.textContent = 'Instituição não encontrada';
+      search.hidden = true;
+      document.querySelector('.institution-about').hidden = true;
+      showMessage(view, 'Esta instituição não está disponível no catálogo público.', '',
+        [{ label: 'Ver instituições', href: '/instituicoes' }]);
+    } else if (error.message === 'CATALOG_CURSOR_INVALID') {
+      showMessage(view, 'Esta página de resultados já não está disponível.', '',
+        [{ label: 'Voltar à primeira página', href: location.pathname }]);
+    } else {
+      showMessage(view, 'Não foi possível carregar os cursos desta instituição.',
+        'Verifique a ligação à Internet e tente de novo.', [{ label: 'Tentar novamente', run: load }]);
+    }
   }
 }
 
+search.action = location.pathname;
+document.querySelector('#institutionQuery').value = query;
+setupReturnLink(document.querySelector('#backToCatalog'));
 load();

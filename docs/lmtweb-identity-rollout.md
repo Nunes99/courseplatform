@@ -24,7 +24,7 @@ O roteiro ainda marca M6 como planeada. A existência de três ficheiros públic
 ## Pendências antes de declarar a identidade completa
 
 1. Migrar as cores diretas restantes de `styles.css`, incluindo estados e componentes de estudante/admin, para tokens semânticos; rever todos os temas e contrastes.
-2. Desenhar e validar o diretório de instituições e os campos de curso/oferta que o backend realmente publica. Não criar CTA de inscrição enquanto M7 não definir a política.
+2. Diretório de instituições aplicado na fase 1 abaixo. Validar os campos de curso/oferta que o backend realmente publica. Não criar CTA de inscrição enquanto M7 não definir a política.
 3. Rever fluxos privados página a página: contexto institucional, aula, atividade, certificado, editor e operação global. A mudança de contexto deve ser explicitamente validada pelo servidor.
 4. Completar estados de carregamento, vazio, erro e retirada; testar teclado, foco, 320 px, zoom de 200% e movimento reduzido.
 5. Só decidir a entrada pública em `/` após os gates do roteiro; não inferir esta decisão do plano visual.
@@ -32,3 +32,31 @@ O roteiro ainda marca M6 como planeada. A existência de três ficheiros públic
 ## Verificação desta iteração
 
 `verify_m6_explore_browser.cjs`, `verify_m5_editorial_browser.cjs`, `verify_student_dashboard_resilience.cjs` e `verify_platform_onboarding_browser.cjs` cobrem as páginas afetadas com dados simulados. A publicação e o teste com dados reais são etapas separadas.
+
+## Plano de desenvolvimento do front-end por fases
+
+Segue o plano de design do proprietário. Cada fase tem o seu pull request e só termina com verificação a 320 px e em computador, por teclado, nos dois temas e com movimento reduzido.
+
+| Fase | Âmbito | Depende de | Estado |
+| --- | --- | --- | --- |
+| 1. Descoberta pública | Catálogo, diretório, perfil e detalhe do curso | PR 27 e PR 28 | Implementada; falta rever e integrar |
+| 2. Estudante | Visão geral, curso, aula, atividades, agenda e certificados; retirar o creme de `styles.css` | Fase 1 | Por fazer |
+| 3. Entrada e contexto | Login, recuperação, regresso ao curso e seletor de instituição | PR 30 | Por fazer |
+| 4. Administração institucional | Tarefas, listas, editor de curso e turma, publicação editorial | PR 26 e PR 30 | Por fazer |
+| 5. Inscrição e inicial pública | Bloco de turmas com ação, datas e preço; inicial da plataforma | M7 e M9 do roteiro | Por fazer |
+| 6. Operação global e revisão final | `/platform`, acessibilidade, desempenho e consistência | Fases 2 a 5 | Por fazer |
+
+### Aplicado na fase 1
+
+- `public/public-ui.js` reúne o cabeçalho, o resumo de curso, os estados e a paginação que as quatro páginas públicas repetiam.
+- Catálogo: filtros ativos removíveis, ordenação junto aos resultados, validação das horas e página anterior. A URL conserva todos os critérios.
+- Cursos e Instituições são páginas separadas ligadas por separadores, que levam a mesma pesquisa de uma para a outra.
+- O regresso ao catálogo, a partir do curso ou da instituição, repõe a pesquisa e a página.
+- Curso: a ação principal leva ao site publicado pela instituição ou, na sua falta, ao perfil. Entrar na plataforma é secundário, porque ainda não há inscrição online.
+- Os títulos servidos pelo backend usam LMTWEB.
+
+### Limites conhecidos dos dados
+
+- A API devolve só o cursor seguinte, sem total. A interface diz «nesta página» quando há mais resultados.
+- A modalidade é texto livre e a pesquisa exige correspondência exata; as sugestões vêm dos cursos visíveis. Uma lista controlada depende da taxonomia a definir.
+- Área, competência, nível e certificado não existem na publicação, por isso não há esses filtros.

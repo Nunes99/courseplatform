@@ -11,17 +11,37 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/explore.css">
   <link rel="stylesheet" href="/assets/css/public-refresh.css">
-  <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
+  <script>document.documentElement.classList.add('js'); document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
   <script type="module" src="/public-course.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
-  <header class="explore-header"><div class="explore-header-inner">
-    <a class="explore-brand" href="/explorar"><span class="explore-brand-mark" aria-hidden="true">L</span><span class="explore-brand-copy"><strong>LMTWEB</strong><small>Catálogo de formação</small></span></a>
-    <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a href="/instituicoes">Instituições</a><a class="explore-signin" href="/">Entrar</a></nav>
-  </div></header>
+  <header class="explore-header">
+    <div class="explore-header-inner">
+      <a class="explore-brand" href="/explorar">
+        <span class="explore-brand-mark" aria-hidden="true">L</span><span class="explore-brand-copy"><strong>LMTWEB</strong><small>Catálogo de formação</small></span>
+      </a>
+      <form class="header-search" action="/explorar" method="get" role="search">
+        <label class="visually-hidden" for="headerSearch">Pesquisar no catálogo</label>
+        <input id="headerSearch" name="q" type="search" maxlength="100" placeholder="Pesquisar cursos">
+        <button type="submit" aria-label="Pesquisar no catálogo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      </form>
+      <a class="header-search-link" href="/explorar#search" aria-label="Pesquisar cursos"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></a>
+      <button id="menuToggle" class="menu-toggle" type="button" aria-controls="siteMenu" aria-expanded="false">Menu</button>
+      <nav id="siteMenu" aria-label="Navegação principal">
+        <a href="/explorar">Cursos</a>
+        <a href="/instituicoes">Instituições</a>
+        <a class="explore-signin" href="/">Entrar</a>
+      </nav>
+    </div>
+  </header>
   <main id="conteudo" class="explore-shell">
-    <a id="backToInstitution" class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg>Voltar ao catálogo</a>
+    <a id="backToCatalog" class="explore-back" href="/explorar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6 6-6-6 6-6"/></svg><span>Voltar ao catálogo</span></a>
+    <nav class="breadcrumb" aria-label="Localização"><ol>
+      <li><a href="/explorar">Cursos</a></li>
+      <li><a id="crumbInstitution" href="/instituicoes">Instituições</a></li>
+      <li id="crumbCourse" aria-current="page">Curso</li>
+    </ol></nav>
     <div id="courseState" class="explore-state" role="status">A carregar o curso publicado…</div>
     <article id="courseContent" class="public-course" hidden>
       <header class="course-masthead">
@@ -29,11 +49,11 @@
         <h1 id="courseTitle"></h1>
         <p id="courseSummary" class="public-course-summary" hidden></p>
         <p class="course-provider">Formação de <a id="courseInstitution" href="/explorar"></a></p>
+        <h2 class="course-facts-heading visually-hidden">Informações essenciais</h2>
+        <dl id="courseFacts" class="public-course-facts"></dl>
       </header>
       <div class="course-detail-layout">
       <div class="public-course-main">
-        <h2 class="course-facts-heading">Informações essenciais</h2>
-        <div id="courseFacts" class="public-course-facts" aria-label="Informações do curso"></div>
         <section id="courseDescriptionSection" class="public-course-section" hidden>
           <h2>Sobre o curso</h2><p id="courseDescription"></p>
         </section>
@@ -44,9 +64,12 @@
       <aside class="public-course-aside" aria-labelledby="institution-heading">
         <p class="eyebrow">Próximo passo</p>
         <h2 id="institution-heading">Como participar</h2>
-        <p>Consulte as condições publicadas pela instituição antes de entrar.</p>
-        <a id="courseLogin" class="public-course-cta" href="/">Entrar na plataforma</a>
-        <p class="public-course-note">A inscrição online ainda não está disponível nesta página.</p>
+        <p id="courseNextStep">A inscrição online ainda não está disponível. Consulte a instituição para saber como participar.</p>
+        <a id="courseWebsite" class="public-course-cta" target="_blank" rel="noopener noreferrer" hidden></a>
+        <p id="courseWebsiteNote" class="public-course-note" hidden></p>
+        <a id="courseProfile" class="public-course-cta" href="/instituicoes">Conhecer a instituição</a>
+        <p class="course-access">Já tem acesso a este curso?</p>
+        <a id="courseLogin" class="public-course-login" href="/">Entrar na plataforma</a>
       </aside>
       </div>
     </article>
