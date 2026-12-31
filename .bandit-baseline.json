@@ -2,16 +2,6 @@
   "reviewed_at": "2026-12-31",
   "results": [
     {
-      "test_id": "B310",
-      "filename": "backend/courseplatform/certificate_pdf.py",
-      "function": "image_reader",
-      "line_number": 366,
-      "issue_severity": "MEDIUM",
-      "issue_confidence": "HIGH",
-      "fingerprint": "eca661d09db6393204fc262bac1ad5d9b5847bd1d62d164aca079bc4246d78a6",
-      "reason": "Só aceita http(s), mas o endereço é escolhido pela instituição. Aceite na revisão de 2026-10-03; restringir a origem é uma melhoria pendente."
-    },
-    {
       "test_id": "B608",
       "filename": "backend/courseplatform/domains/administration.py",
       "function": "require_organization_student_action",
@@ -30,6 +20,26 @@
       "issue_confidence": "HIGH",
       "fingerprint": "b6a7c0db150952ecdf2d21059735f40a039a6661b6974d79774f7ceeaff38cff",
       "reason": "Origem definida pelo servidor; o caminho é validado e codificado antes do pedido."
+    },
+    {
+      "test_id": "B608",
+      "filename": "backend/courseplatform/domains/administration.py",
+      "function": "admin_restore_credentials_action",
+      "line_number": 1351,
+      "issue_severity": "MEDIUM",
+      "issue_confidence": "MEDIUM",
+      "fingerprint": "ab786343e541f8979403f18b047b34e117718dc4b9742274aecd203874dcdd76",
+      "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
+    },
+    {
+      "test_id": "B608",
+      "filename": "backend/courseplatform/domains/administration.py",
+      "function": "admin_restore_credentials_action",
+      "line_number": 1403,
+      "issue_severity": "MEDIUM",
+      "issue_confidence": "MEDIUM",
+      "fingerprint": "06f0fd3a30da08c574dfef5ffbbf08ed06009daf0726cbc840f0d18d86ffe4e2",
+      "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
     },
     {
       "test_id": "B608",
@@ -65,20 +75,20 @@
       "test_id": "B608",
       "filename": "backend/courseplatform/domains/administration.py",
       "function": "admin_student_details_action",
-      "line_number": 1571,
+      "line_number": 1586,
       "issue_severity": "MEDIUM",
       "issue_confidence": "MEDIUM",
-      "fingerprint": "d393f855a87e5fdb8e3ecb3f7bf541fe0e399c761f9ab43107ea8e5c40d99ff1",
+      "fingerprint": "2a33af2f5dc4e9690404496fdc5292bf58a21e536866faa0fec19cfe3f6da8eb",
       "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
     },
     {
       "test_id": "B608",
       "filename": "backend/courseplatform/domains/administration.py",
       "function": "admin_student_details_action",
-      "line_number": 1586,
+      "line_number": 1588,
       "issue_severity": "MEDIUM",
       "issue_confidence": "MEDIUM",
-      "fingerprint": "2a33af2f5dc4e9690404496fdc5292bf58a21e536866faa0fec19cfe3f6da8eb",
+      "fingerprint": "2504319bb5ec99d33e9717553762b15ee94935170affadec69a42cfb3dd77c0b",
       "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
     },
     {
@@ -235,10 +245,10 @@
       "test_id": "B608",
       "filename": "backend/courseplatform/reviewer_scopes.py",
       "function": "require_student_scope",
-      "line_number": 184,
+      "line_number": 185,
       "issue_severity": "MEDIUM",
       "issue_confidence": "MEDIUM",
-      "fingerprint": "579acd3d2e08ffa22273f8bb009df14f383196f3bb49f0689ca026c055300e1f",
+      "fingerprint": "4a947db38b81f3291d535b542119555ac6bce787561b7ba3f2f8caaa950ed2b5",
       "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
     },
     {

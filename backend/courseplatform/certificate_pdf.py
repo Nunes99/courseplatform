@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 import json
-import urllib.request
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -19,6 +18,8 @@ from reportlab.pdfgen import canvas
 from reportlab.graphics.barcode import qr
 from reportlab.graphics.shapes import Drawing
 from reportlab.graphics import renderPDF
+
+from .remote_images import fetch_public_image
 
 
 PAGE_WIDTH, PAGE_HEIGHT = landscape(A4)
@@ -363,8 +364,7 @@ def image_reader(value: str) -> ImageReader | None:
             encoded = text.split(";base64,", 1)[1]
             return ImageReader(BytesIO(base64.b64decode(encoded)))
         if text.startswith(("http://", "https://")):
-            with urllib.request.urlopen(text, timeout=8) as response:
-                return ImageReader(BytesIO(response.read()))
+            return ImageReader(BytesIO(fetch_public_image(text)))
     except Exception:
         return None
     return None

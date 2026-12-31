@@ -180,17 +180,21 @@ def require_course_scope(conn: Any, admin: dict[str, Any], course_id: str) -> No
 def require_student_scope(conn: Any, admin: dict[str, Any], student_id: str) -> None:
     if (admin.get("role") or "").upper() != "REVIEWER":
         return
+    organization_id = admin_organization_id(admin)
     allowed = conn.execute(
         f"""
         select 1
         from courseplatform.enrollments e
+        join courseplatform.courses c on c.course_id = e.course_id
         where e.student_id = %s
+          and c.organization_id = %s
           and coalesce(e.status, 'ACTIVE') <> 'CANCELLED'
           and exists (
             select 1
             from courseplatform.reviewer_scopes rs
             where rs.admin_id = %s and rs.status = 'ACTIVE'
-              and ({_effective_scope_rank_sql('rs')})
+              and rs.organization_id = c.organization_id
+              and ({_effective_scope_rank_sql('rs', 'c.organization_id')})
               and (
                 rs.scope_type = 'GLOBAL'
                 or (rs.scope_type = 'COURSE' and rs.course_id = e.course_id)
@@ -200,7 +204,7 @@ def require_student_scope(conn: Any, admin: dict[str, Any], student_id: str) -> 
           )
         limit 1
         """,
-        (student_id, admin["admin_id"]),
+        (student_id, organization_id, admin["admin_id"]),
     ).fetchone()
     if not allowed:
         raise ApiError("REVIEWER_SCOPE_REQUIRED", "Este estudante está fora do seu âmbito de revisão.")
