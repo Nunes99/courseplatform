@@ -1,4 +1,4 @@
-import { countLabel, element, fetchCatalog, languageName, listingUrl, rememberListing,
+import { countLabel, element, fetchCatalog, languageName, listingUrl, rememberListing, rememberOptions,
   renderCourse, renderPages, showItems, showLoading, showMessage } from './public-ui.js';
 
 const params = new URLSearchParams(location.search);
@@ -113,6 +113,8 @@ async function load() {
   try {
     const { data } = await fetchCatalog(`entries?${request}`);
     if (!Array.isArray(data.entries)) throw new Error('CATALOG_UNAVAILABLE');
+    // Os cursos desta página podem ter sido retirados entretanto.
+    if (!data.entries.length && applied('cursor')) throw new Error('CATALOG_CURSOR_INVALID');
     count.textContent = countLabel(data.entries.length, 'curso', 'cursos', params, data.nextCursor);
     if (!data.entries.length) {
       const filtered = Object.keys(filterLabels).some(applied);
@@ -123,8 +125,8 @@ async function load() {
       return;
     }
     showItems(view, data.entries.map((entry, index) => renderCourse(entry, index)));
-    const modalities = new Set(data.entries.map(entry => entry.modality).filter(Boolean));
-    document.querySelector('#modalityOptions').replaceChildren(...[...modalities].map(value => new Option(value, value)));
+    const modalities = rememberOptions('modality', data.entries.map(entry => entry.modality));
+    document.querySelector('#modalityOptions').replaceChildren(...modalities.map(value => new Option(value, value)));
     renderPages(view.pages, params, data.nextCursor);
   } catch (error) {
     count.textContent = 'Resultados indisponíveis';

@@ -14,7 +14,7 @@ const longCourse = course(3, { title: 'Gestão de operações logísticas intern
   organizationName: 'Instituto Superior de Formação Profissional e Desenvolvimento Tecnológico', summary: '', totalHours: 0 });
 
 async function serve(page, api) {
-  await page.route('**/*', async route => {
+  await page.context().route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== base) return route.fulfill({ status: 200, body: '' });
     if (url.pathname.startsWith('/api/')) {
@@ -35,7 +35,7 @@ async function serve(page, api) {
 async function main() {
   if (shots) await fs.mkdir(shots, { recursive: true });
   const browser = await chromium.launch({ headless: true,
-    executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+    executablePath: process.env.CHROME_PATH || undefined });
   try {
     for (const width of [320, 1440]) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'pt-PT', reducedMotion: 'reduce' });
@@ -50,14 +50,18 @@ async function main() {
         const cursor = url.searchParams.get('cursor');
         if (url.pathname === '/api/v1/catalog/entries') {
           if (cursor === 'expirado') return { status: 400, code: 'CATALOG_CURSOR_INVALID' };
+          if (cursor === 'vazio') return { data: { entries: [], nextCursor: null } };
+          if (url.searchParams.get('modality')) return { data: { entries: [course(1, { modality: 'Presencial' })], nextCursor: null } };
           if (url.searchParams.get('q') === 'unico') return { data: { entries: [longCourse], nextCursor: null } };
           const number = { c2: 2, c3: 3 }[cursor] || 1;
           return { data: { entries: [course(number), course(number + 1)], nextCursor: number < 3 ? `c${number + 1}` : null } };
         }
         if (url.pathname === '/api/v1/catalog/institutions') {
+          if (cursor) return { data: { institutions: [], nextCursor: null } };
           return { data: { nextCursor: null, institutions: [{ slug: 'escola-a', displayName: 'Escola Técnica A',
             headline: 'Formação para o trabalho', courseCount: 4, logoUrl: '' }] } };
         }
+        if (url.pathname.endsWith('/entries') && cursor) return { data: { entries: [], nextCursor: null } };
         if (url.pathname.endsWith('/entries')) return { data: { entries: [course(1), course(2)], nextCursor: null } };
         if (url.pathname.includes('/entries/')) {
           if (failCourse) return { status: failCourse, code: 'CATALOG_ENTRY_NOT_FOUND' };
@@ -114,6 +118,30 @@ async function main() {
       await page.getByRole('link', { name: 'Voltar aos resultados' }).click();
       await page.waitForURL(url => url.pathname === '/explorar');
       assert.equal(new URL(page.url()).search, listing.search);
+
+      // Num separador novo não há histórico: o regresso segue o endereço guardado.
+      const [tab] = await Promise.all([page.waitForEvent('popup'),
+        page.evaluate(() => { window.open('/instituicoes/escola-a/cursos/curso-1'); })]);
+      await tab.getByRole('heading', { level: 1, name: 'Curso 1' }).waitFor();
+      await tab.getByRole('link', { name: 'Voltar aos resultados' }).click();
+      await tab.waitForURL(url => url.pathname === '/explorar' && url.search === listing.search);
+      await tab.close();
+
+      // Uma página que ficou vazia ou um número absurdo no endereço têm saída.
+      for (const address of ['/explorar', '/instituicoes', '/instituicoes/escola-a']) {
+        await page.goto(`${base}${address}?cursor=vazio`);
+        await page.getByRole('link', { name: 'Voltar à primeira página' }).waitFor();
+      }
+      await page.goto(`${base}/explorar?cursor=c2&page=4000000000`);
+      await page.getByText('Página 2', { exact: true }).waitFor();
+
+      // Filtrar por modalidade não apaga as sugestões já vistas.
+      const suggestions = () => page.locator('#modalityOptions option').evaluateAll(items => items.map(item => item.value));
+      const seen = await suggestions();
+      await page.goto(`${base}/explorar?modality=Presencial`);
+      await page.getByRole('heading', { name: 'Curso 1' }).waitFor();
+      assert.ok(seen.length);
+      assert.deepEqual(await suggestions(), [...new Set([...seen, 'Presencial'])]);
 
       // Horas incoerentes: erro junto ao campo, sem perder o que foi escrito.
       await page.goto(`${base}/explorar`);

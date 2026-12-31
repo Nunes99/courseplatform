@@ -47,6 +47,7 @@ async function load() {
   try {
     const { data } = await fetchCatalog(`institutions?${request}`);
     if (!Array.isArray(data.institutions)) throw new Error('CATALOG_UNAVAILABLE');
+    if (!data.institutions.length && params.get('cursor')) throw new Error('CATALOG_CURSOR_INVALID');
     count.textContent = countLabel(data.institutions.length, 'instituição', 'instituições', params, data.nextCursor);
     if (!data.institutions.length) {
       showMessage(view, query ? 'Nenhuma instituição corresponde a esta pesquisa.' : 'Ainda não há instituições publicadas.',

@@ -45,6 +45,7 @@ async function load() {
     if (params.get('cursor')) request.set('cursor', params.get('cursor'));
     const { data } = await fetchCatalog(`${path}/entries?${request}`);
     if (!Array.isArray(data.entries)) throw new Error('CATALOG_UNAVAILABLE');
+    if (!data.entries.length && params.get('cursor')) throw new Error('CATALOG_CURSOR_INVALID');
     count.textContent = countLabel(data.entries.length, 'curso', 'cursos', params, data.nextCursor);
     search.hidden = !query && !data.nextCursor && !params.get('cursor') && data.entries.length < 2;
     if (!data.entries.length) {
