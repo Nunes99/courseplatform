@@ -1,5 +1,6 @@
 import json
 import re
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
@@ -107,6 +108,51 @@ class Stage14SecurityTests(unittest.TestCase):
         }
         findings = check_bandit_baseline.compare_reports(baseline, current)
         self.assertEqual(1, len(findings))
+
+    def test_bandit_baseline_keeps_dot_directories_apart(self):
+        finding = {"test_id": "B608", "issue_severity": "MEDIUM", "issue_confidence": "MEDIUM"}
+        baseline = {"results": [{**finding, "filename": "./tools/x.py"}]}
+        self.assertEqual([], check_bandit_baseline.compare_reports(
+            baseline, {"results": [{**finding, "filename": "tools\\x.py"}]}
+        ))
+        self.assertEqual(1, len(check_bandit_baseline.compare_reports(
+            baseline, {"results": [{**finding, "filename": ".tools/x.py"}]}
+        )))
+
+    def _bandit_report(self, root, source, *lines):
+        (root / "query.py").write_text(source, encoding="utf-8")
+        return check_bandit_baseline.with_context({"results": [
+            {"test_id": "B608", "filename": "query.py", "line_number": line,
+             "line_range": [line], "issue_severity": "MEDIUM", "issue_confidence": "MEDIUM"}
+            for line in lines
+        ]}, root)
+
+    def test_bandit_baseline_follows_moved_code_but_not_changes_or_copies(self):
+        reviewed = 'def load(conn, table):\n    return conn.execute(f"select 1 from {table}")\n'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            baseline = self._bandit_report(root, reviewed, 2)
+            cases = {
+                "moved": ("import os\n\n\n" + reviewed, (5,), 0),
+                "reindented": (reviewed.replace("    return", "        return"), (2,), 0),
+                "changed": (reviewed.replace("select 1", "select 2"), (2,), 1),
+                "other function": (reviewed.replace("load", "save"), (2,), 1),
+                "copied": (reviewed + reviewed.split("\n")[1] + "\n", (2, 3), 1),
+            }
+            for name, (source, lines, expected) in cases.items():
+                with self.subTest(name):
+                    current = self._bandit_report(root, source, *lines)
+                    self.assertEqual(
+                        expected, len(check_bandit_baseline.compare_reports(baseline, current))
+                    )
+
+    def test_every_reviewed_bandit_finding_records_a_reason(self):
+        bandit = json.loads((ROOT / ".bandit-baseline.json").read_text(encoding="utf-8"))
+        self.assertTrue(bandit["results"])
+        for finding in bandit["results"]:
+            with self.subTest(f"{finding['filename']}:{finding['function']}"):
+                self.assertTrue(finding["fingerprint"])
+                self.assertTrue(finding["reason"])
 
     def test_secret_baseline_normalizes_paths_between_windows_and_linux(self):
         baseline = {

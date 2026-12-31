@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from ..contracts import ApiError
 from ..reviewer_scopes import (
@@ -308,9 +308,14 @@ def upload_raster_asset_to_storage_action(file_bytes: bytes, mime_type: str, obj
     service_headers = storage_service_headers(settings)
     if not settings.supabase_url or not service_headers:
         return False, ""
+    # O caminho inclui o ID do curso, que pode ser escolhido por quem cria o curso.
+    # O pedido usa a chave de serviço, por isso nunca pode sair da pasta prevista.
+    if any(segment in {"", ".", ".."} for segment in object_path.replace("\\", "/").split("/")):
+        return False, "Caminho de armazenamento inválido."
     try:
         request = urllib.request.Request(
-            f"{settings.supabase_url}/storage/v1/object/{settings.supabase_storage_bucket}/{object_path}",
+            f"{settings.supabase_url}/storage/v1/object/"
+            f"{quote(settings.supabase_storage_bucket, safe='')}/{quote(object_path, safe='/')}",
             data=file_bytes,
             method="POST",
             headers={
