@@ -111,7 +111,8 @@ body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color
   border-radius: var(--radius);
   background: var(--surface);
 }
-.student-attention h2, .student-calendar-group h3 { margin: 0; }
+.student-attention h2 { margin: 0; font-size: 1.25rem; }
+.student-calendar-group h3 { margin: 0; }
 .student-attention ul, .missing-modules { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .student-attention li, .missing-modules li { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .student-attention li > div { min-width: 0; }
@@ -148,5 +149,5 @@ body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color
   .lesson-steps > span { display: none; }
   .lesson-steps > :last-child { text-align: left; }
 }
-.student-attention h2, .missing-modules-title { font-size: 1.25rem; }
+.missing-modules-title { font-size: 1.25rem; }
 .lesson-main > .lesson-steps { margin-top: 20px; }

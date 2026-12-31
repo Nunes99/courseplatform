@@ -1597,7 +1597,7 @@ function lessonNeedsWork(item) {
   if (!item || moduleContentAccessStatus(item.progress) !== 'AVAILABLE') return false;
   const status = moduleEvaluationStatus(item.progress, item.activeAttempt);
   return ['NOT_STARTED', 'IN_PROGRESS'].includes(status)
-    || (status !== 'APPROVED' && Boolean(item.activeAttempt?.retryAuthorized));
+    || (!['APPROVED', 'UNDER_REVIEW'].includes(status) && Boolean(item.activeAttempt?.retryAuthorized));
 }
 
 function lessonLockReason(lesson = {}) {
@@ -1610,7 +1610,7 @@ function calendarGroupsTemplate(events) {
   const today = new Date();
   const dayStart = (offset) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset).getTime();
   const groups = [
-    ['Hoje', 0, dayStart(1)],
+    ['Hoje', dayStart(0), dayStart(1)],
     ['Próximos 7 dias', dayStart(1), dayStart(8)],
     ['Mais tarde', dayStart(8), Infinity]
   ];

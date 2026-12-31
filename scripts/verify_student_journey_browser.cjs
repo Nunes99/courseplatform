@@ -9,6 +9,7 @@ const base = 'http://127.0.0.1:8783';
 const shots = process.env.STUDENT_SCREENSHOT_DIR;
 const types = { '.css': 'text/css', '.html': 'text/html', '.js': 'application/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const inDays = days => new Date(Date.now() + days * 86400000).toISOString();
+const endOfToday = new Date(new Date().setHours(23, 59, 59, 0)).toISOString();
 
 const lesson = (number, title, extra = {}) => ({ lessonId: `L${number}`, lessonNumber: number, title,
   prerequisiteLessonId: number > 1 ? `L${number - 1}` : '', summary: 'Conceitos essenciais e exercício aplicado.', theoryMinutes: 30, exerciseMinutes: 40, individualMinutes: 20,
@@ -19,7 +20,10 @@ const lessons = [
   { lesson: lesson(2, 'Planeamento de transportes'), progress: { status: 'AVAILABLE', contentAccessStatus: 'AVAILABLE', evaluationStatus: 'NOT_STARTED', score: null }, activeAttempt: null },
   { lesson: lesson(3, 'Custos e prazos'), progress: { status: 'CORRECTION_REQUIRED', contentAccessStatus: 'LOCKED', evaluationStatus: 'CORRECTION_REQUIRED', score: 40 },
     activeAttempt: { attemptId: 'A3', status: 'CORRECTION_REQUIRED', reviewComments: 'Reveja o cálculo do custo total.', reviewedAt: inDays(-1), score: 40 } },
-  { lesson: lesson(4, 'Projeto final de operações internacionais'), progress: { status: 'LOCKED', contentAccessStatus: 'LOCKED', evaluationStatus: 'NOT_STARTED', score: null }, activeAttempt: null }
+  { lesson: lesson(4, 'Projeto final de operações internacionais'), progress: { status: 'LOCKED', contentAccessStatus: 'LOCKED', evaluationStatus: 'NOT_STARTED', score: null }, activeAttempt: null },
+  // Em avaliação: depende do avaliador, mesmo que a nova tentativa já tenha sido autorizada antes.
+  { lesson: lesson(5, 'Gestão de armazéns'), progress: { status: 'UNDER_REVIEW', contentAccessStatus: 'AVAILABLE', evaluationStatus: 'UNDER_REVIEW', score: null },
+    activeAttempt: { attemptId: 'A5', status: 'UNDER_REVIEW', retryAuthorized: true } }
 ];
 const organization = { displayName: 'Instituto Horizonte' };
 const student = { studentId: 'S1', fullName: 'Ana Teste', email: 'ana@example.test', publicStudentId: 'EST-0001' };
@@ -27,7 +31,7 @@ const course = { courseId: 'C1', courseCode: 'LOG-01', title: 'Gestão de opera�
 const enrollment = { enrollmentId: 'E1', courseId: 'C1', status: 'ACTIVE', progressPercent: 25 };
 const offering = { offeringId: 'O1', name: 'Turma de janeiro', endDate: inDays(60), calendar: [
   { startAt: inDays(20), title: 'Entrega do projeto', eventType: 'DEADLINE' },
-  { startAt: inDays(0.01), title: 'Sessão de dúvidas', eventType: 'SESSION' },
+  { startAt: endOfToday, title: 'Sessão de dúvidas', eventType: 'SESSION' },
   { startAt: inDays(-2), title: 'Evento passado', eventType: 'CLASS' }] };
 const home = { student, courses: [
   { course, enrollment, offering, group: null, lessonCount: 4 },
@@ -63,6 +67,10 @@ async function open(browser, viewport, theme = 'light') {
       const attemptData = id => ({ attempt: id === 'NEW' ? attempt : { ...lessons.find(item => item.activeAttempt?.attemptId === id)?.activeAttempt, attemptNumber: 1 },
         answers: [], files: [], questions, latestReview: null });
       const data = {
+        publicMediaConfig: () => ({ mediaConfig: { logoUrl: '', videos: [] } }),
+        updatePresence: () => ({}),
+        saveAnswer: () => ({}),
+        getChatRooms: () => ({ rooms: [] }),
         login: () => ({ sessionToken: 'qa', student, organization }),
         currentStudentSession: () => ({ student, organization }),
         getStudentHome: () => home,
@@ -76,7 +84,8 @@ async function open(browser, viewport, theme = 'light') {
         getAttemptStatus: () => attemptData(payload.attemptId),
         getMyCertifications: () => ({ completed: false, settings: {}, certificates: [], requests: [] })
       }[payload.action];
-      return send(data ? data() : { mediaConfig: { logoUrl: '', videos: [] } });
+      if (!data) { errors.push(`Ação sem simulação: ${payload.action}`); return send(null, 404); }
+      return send(data());
     }
     const file = path.join(publicRoot, url.pathname === '/' ? 'index.html' : url.pathname);
     try { return route.fulfill({ contentType: types[path.extname(file)] || 'application/octet-stream', body: await fs.readFile(file) }); }
@@ -112,6 +121,7 @@ async function journey(browser, width, theme) {
   assert.deepEqual(await page.locator('.student-calendar-group h3').allInnerTexts(), ['Hoje', 'Mais tarde']);
   assert.equal(await page.getByText('Evento passado').count(), 0);
   assert.equal(await page.locator('.video-panel').count(), 0);
+  assert.match(await page.locator('.student-priority-grid').innerText(), /Atividades por fazer\s+1 · 1 em avaliação/);
   await noOverflow('Painel');
   await shot(page, name('painel'));
 
@@ -120,7 +130,7 @@ async function journey(browser, width, theme) {
   if (await search.isVisible()) {
     await search.fill('custos');
     await search.press('Enter');
-    await page.getByText('1 de 4 aulas').waitFor();
+    await page.getByText('1 de 5 aulas').waitFor();
     await page.getByRole('button', { name: 'Limpar pesquisa' }).click();
     await page.getByRole('heading', { name: 'Projeto final de operações internacionais' }).waitFor();
   }
@@ -141,7 +151,7 @@ async function journey(browser, width, theme) {
   await go('#/grades');
   await page.getByText('Reveja o cálculo do custo total.').first().waitFor();
   await go('#/certifications');
-  await page.getByRole('heading', { name: 'Falta aprovação em 3 módulos' }).waitFor();
+  await page.getByRole('heading', { name: 'Falta aprovação em 4 módulos' }).waitFor();
   await noOverflow('Certificados');
   await shot(page, name('certificados'));
 
