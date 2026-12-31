@@ -225,6 +225,7 @@ def attempt_status_action(payload: dict[str, Any], runtime: AssessmentRuntime):
             join courseplatform.enrollments e on e.enrollment_id = p.enrollment_id
             join courseplatform.courses c on c.course_id = e.course_id
             where a.attempt_id = %s and a.student_id = %s
+              and e.status <> 'CANCELLED'
               and c.organization_id = %s
             """,
             (payload["attemptId"], student["student_id"], session["organization_id"]),
@@ -326,6 +327,7 @@ def start_attempt_with_conn_action(
             join courseplatform.enrollments e on e.enrollment_id = p.enrollment_id
             join courseplatform.courses c on c.course_id = e.course_id
             where p.student_id = %s and p.lesson_id = %s and p.enrollment_id = %s
+              and e.status <> 'CANCELLED'
               and (%s = '' or c.organization_id = %s)
             for update of p
             """,
@@ -341,6 +343,7 @@ def start_attempt_with_conn_action(
             join courseplatform.enrollments e on e.enrollment_id = p.enrollment_id
             join courseplatform.courses c on c.course_id = e.course_id
             where p.student_id = %s and p.lesson_id = %s
+              and e.status <> 'CANCELLED'
               and (%s = '' or c.organization_id = %s)
             order by p.updated_at desc nulls last
             limit 2

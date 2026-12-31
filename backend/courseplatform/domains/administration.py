@@ -1527,8 +1527,10 @@ def admin_student_details_action(payload: dict[str, Any], *, runtime: Administra
         )
         enrollment_rows = conn.execute(
             f"""
-            select e.*, c.title as course_title, c.course_code, g.name as group_name
+            select e.*, c.title as course_title, c.course_code, g.name as group_name,
+                   o.name as offering_name
             from courseplatform.enrollments e
+            left join courseplatform.course_offerings o on o.offering_id = e.offering_id
             left join courseplatform.courses c on c.course_id = e.course_id
             left join courseplatform.groups g on g.group_id = e.group_id
             where e.student_id = %s and c.organization_id = %s and ({enrollment_scope_sql})
@@ -1620,6 +1622,7 @@ def admin_student_details_action(payload: dict[str, Any], *, runtime: Administra
                 "courseTitle": row.get("course_title"),
                 "courseCode": row.get("course_code"),
                 "groupName": row.get("group_name"),
+                "offeringName": row.get("offering_name"),
             }
             for row in enrollment_rows
         ],

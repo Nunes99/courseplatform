@@ -45,10 +45,10 @@
       "test_id": "B608",
       "filename": "backend/courseplatform/domains/administration.py",
       "function": "admin_student_details_action",
-      "line_number": 1511,
+      "line_number": 1529,
       "issue_severity": "MEDIUM",
       "issue_confidence": "MEDIUM",
-      "fingerprint": "63fa2e0e0f155beb68e9f1133f43f2e71d02854dd08b6e9dddd8b2057ae2c663",
+      "fingerprint": "263e51620437310414e1a0690014c3b05fb29d5d4a53ab19758f7e0aa4e740be",
       "reason": "SQL montado só com fragmentos fixos do código; os valores seguem como parâmetros."
     },
     {

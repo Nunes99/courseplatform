@@ -1113,6 +1113,10 @@ export class CoursePlatformApi {
     });
   }
 
+  adminSetEnrollmentStatus(enrollmentId, status) {
+    return this.mutateAdmin('adminSetEnrollmentStatus', { enrollmentId, status });
+  }
+
   adminCourseReconciliationIssues(status = 'OPEN', filters = {}, options = {}) {
     const [payload, cacheOptions] = splitPayloadOptions(filters, options);
     return this.cachedAdminRequest('adminListCourseReconciliationIssues', { status, ...payload }, cacheOptions);

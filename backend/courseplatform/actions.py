@@ -2526,13 +2526,12 @@ def ensure_offering_enrollment_with_conn(
     student_id: str,
     offering: dict[str, Any],
     group_id: str | None = None,
+    *,
+    reactivate: bool = False,
 ) -> dict[str, Any]:
     return enrollment_domain.ensure_offering_enrollment_with_conn_action(
-        conn,
-        student_id,
-        offering,
-        group_id,
-        runtime=_enrollment_runtime(),
+        conn, student_id, offering, group_id,
+        reactivate=reactivate, runtime=_enrollment_runtime(),
     )
 
 
@@ -2738,6 +2737,7 @@ def editable_attempt(conn, attempt_id, student_id, organization_id=""):
            join courseplatform.enrollments e on e.enrollment_id = p.enrollment_id
            join courseplatform.courses c on c.course_id = e.course_id
            where a.attempt_id = %s and a.student_id = %s
+             and e.status <> 'CANCELLED'
              and (%s = '' or c.organization_id = %s) for update of a""",
         (attempt_id, student_id, organization_id, organization_id),
     ).fetchone()
@@ -3378,6 +3378,10 @@ def admin_save_course_offering(payload: dict[str, Any]):
 
 def admin_enroll_students_in_offering(payload: dict[str, Any]):
     return enrollment_domain.admin_enroll_students_in_offering_action(payload, runtime=_enrollment_runtime())
+
+
+def admin_set_enrollment_status(payload: dict[str, Any]):
+    return enrollment_domain.admin_set_enrollment_status_action(payload, runtime=_enrollment_runtime())
 
 
 def admin_list_course_reconciliation_issues(payload: dict[str, Any]):

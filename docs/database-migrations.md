@@ -59,8 +59,8 @@ visibilidade pública, o prazo, o endereço externo e o preço, e às matrícula
 sua origem. Usa o componente próprio `enrollment` em `schema_versions`; a versão
 `application` não muda e o código atual continua compatível. As turmas
 existentes ficam sem política e não visíveis. Rollback operacional: manter as
-colunas e voltar à versão anterior da aplicação. Ainda não foi aplicada em
-produção.
+colunas e voltar à versão anterior da aplicação. Aplicada ao
+projeto Supabase principal em 31 de dezembro de 2026.
 
 A migração `20260926120000` foi aplicada ao projeto Supabase principal em 27 de
 setembro de 2026 e registada no histórico remoto. A validação posterior confirmou

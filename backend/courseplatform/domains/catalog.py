@@ -1467,7 +1467,8 @@ def admin_course_structure_action(payload: dict[str, Any], *, runtime: CatalogRu
         ).fetchall()
         offerings = conn.execute(
             """
-            select o.*, count(e.enrollment_id) as enrollment_count
+            select o.*, count(e.enrollment_id) as enrollment_record_count,
+                   count(e.enrollment_id) filter (where e.status <> 'CANCELLED') as enrollment_count
             from courseplatform.course_offerings o
             left join courseplatform.enrollments e on e.offering_id = o.offering_id
             where o.course_id = %s

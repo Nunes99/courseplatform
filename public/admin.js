@@ -6177,6 +6177,9 @@ function renderStudentDetailsOverlay(overlay, details) {
     overlay.remove();
     await toggleStudent(student.studentId, student.status);
   });
+  overlay.querySelectorAll('[data-set-enrollment-status]').forEach((button) => {
+    button.addEventListener('click', () => setEnrollmentStatus(student.studentId, button, overlay));
+  });
   overlay.querySelectorAll('[data-student-lesson-access]').forEach((button) => {
     button.addEventListener('click', () => updateStudentLessonAccessFromDetails(
       student,
@@ -6308,12 +6311,56 @@ function studentDetailEnrollmentTemplate(enrollment) {
       </div>
       <dl>
         <div><dt>Progresso</dt><dd>${progress}%</dd></div>
+        <div><dt>Edição</dt><dd>${escapeHtml(enrollment.offeringName || '-')}</dd></div>
         <div><dt>Grupo</dt><dd>${escapeHtml(enrollment.groupName || enrollment.groupId || '-')}</dd></div>
         <div><dt>Nota final</dt><dd>${enrollment.finalScore == null ? '-' : escapeHtml(enrollment.finalScore)}</dd></div>
         <div><dt>Certificado</dt><dd>${escapeHtml(enrollment.certificateId || '-')}</dd></div>
       </dl>
+      ${enrollmentStatusActionTemplate(enrollment)}
     </article>
   `;
+}
+
+function enrollmentStatusActionTemplate(enrollment) {
+  if (!canManagePlatform() || !['ACTIVE', 'CANCELLED'].includes(enrollment.status)) return '';
+  const cancelled = enrollment.status === 'CANCELLED';
+  const label = cancelled ? 'Reativar matrícula' : 'Cancelar matrícula';
+  return `
+    <div class="admin-row-actions">
+      <button class="button button-secondary button-small" type="button"
+        aria-label="${escapeHtml(`${label} em ${enrollment.courseTitle || 'curso'}, ${enrollment.offeringName || 'edição'}`)}"
+        data-set-enrollment-status="${cancelled ? 'ACTIVE' : 'CANCELLED'}"
+        data-enrollment-id="${escapeHtml(enrollment.enrollmentId)}">${label}</button>
+    </div>
+  `;
+}
+
+async function setEnrollmentStatus(studentId, button, overlay) {
+  const status = button.dataset.setEnrollmentStatus;
+  const question = status === 'CANCELLED'
+    ? 'Cancelar esta matrícula? O estudante perde o acesso ao curso e a vaga fica livre. O progresso é conservado.'
+    : 'Reativar esta matrícula? O estudante recupera o acesso e o progresso que tinha.';
+  if (!confirmAdminAction(question)) return;
+  setBusy(button, true, 'A guardar...');
+  try {
+    const { enrollment } = await api.adminSetEnrollmentStatus(button.dataset.enrollmentId, status);
+    showToast(status === 'CANCELLED' ? 'Matrícula cancelada.' : 'Matrícula reativada.', 'success');
+    state.students = state.students.map((record) => record.student?.studentId === studentId
+      ? {
+        ...record,
+        enrollments: (record.enrollments || []).map((item) =>
+          item.enrollmentId === enrollment.enrollmentId ? { ...item, ...enrollment } : item)
+      }
+      : record);
+    // A ficha reabre com dados novos; se falhar a leitura, não fica o estado antigo no ecrã.
+    if (overlay.isConnected) {
+      overlay.remove();
+      showStudentDetailsV2(studentId);
+    }
+  } catch (error) {
+    setBusy(button, false);
+    handleAdminError(error);
+  }
 }
 
 function adminContentAccessStatus(progress = {}) {
@@ -7461,6 +7508,8 @@ function courseOfferingCardTemplate(offering) {
         <div><dt>Matrículas</dt><dd>${escapeHtml(offering.enrollmentCount || 0)}</dd></div>
         <div><dt>Capacidade</dt><dd>${escapeHtml(offering.capacity || 'Sem limite')}</dd></div>
         <div><dt>Período</dt><dd>${escapeHtml(formatDate(offering.startDate))} - ${escapeHtml(formatDate(offering.endDate))}</dd></div>
+        <div><dt>Inscrição</dt><dd>${escapeHtml({ OPEN: 'Aberta', INVITE_ONLY: 'Por convite', EXTERNAL: 'Externa' }[offering.enrollmentPolicy] || 'Por definir')}</dd></div>
+        <div><dt>Preço</dt><dd>${escapeHtml(offeringPriceLabel(offering))}</dd></div>
       </dl>
       ${canManagePlatform() ? `<div class="admin-row-actions">
         <button class="button button-secondary button-small" type="button"
@@ -8524,6 +8573,97 @@ async function publishCourseVersion(courseVersionId, knownValidation = null, tri
   }
 }
 
+const ENROLLMENT_POLICY_LABELS = {
+  OPEN: 'Aberta: o estudante inscreve-se sozinho',
+  INVITE_ONLY: 'Só por convite da instituição',
+  EXTERNAL: 'Externa: noutro site'
+};
+const PRICE_KIND_LABELS = { FREE: 'Gratuito', PAID: 'Pago', ON_REQUEST: 'Preço sob consulta' };
+// Moçambique (UTC+2) não usa hora de verão.
+const MAPUTO_OFFSET_MS = 2 * 60 * 60 * 1000;
+
+function maputoInputValue(value) {
+  const time = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(time) ? '' : new Date(time + MAPUTO_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+function offeringPriceLabel(offering) {
+  if (offering.priceKind !== 'PAID') return PRICE_KIND_LABELS[offering.priceKind] || 'Por definir';
+  const amount = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2, useGrouping: 'always' })
+    .format(Number(offering.priceAmount || 0));
+  return `${amount} ${offering.priceCurrency || 'MZN'}`;
+}
+
+function offeringEnrollmentRulesTemplate(offering) {
+  const option = (value, label, selected) =>
+    `<option value="${value}" ${value === (selected || '') ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  return `
+    <fieldset class="offering-enrollment-rules">
+      <legend>Inscrição e preço</legend>
+      <p class="empty-note">Estas definições ficam guardadas. Os estudantes só as verão quando a inscrição na página do curso estiver disponível.</p>
+      <div class="course-form-grid">
+        <label><span>Preço</span><select name="priceKind">
+          ${option('', 'Por definir', offering.priceKind)}
+          ${Object.entries(PRICE_KIND_LABELS).map(([value, label]) => option(value, label, offering.priceKind)).join('')}
+        </select></label>
+        <label data-price-paid><span>Valor</span><input type="number" name="priceAmount" min="0.01" step="0.01" inputmode="decimal" value="${escapeHtml(offering.priceAmount || '')}"></label>
+        <label data-price-paid><span>Moeda</span><input name="priceCurrency" maxlength="3" pattern="[A-Za-z]{3}" title="Três letras, por exemplo MZN" value="${escapeHtml(offering.priceCurrency || 'MZN')}"></label>
+      </div>
+      <label><span>Tipo de inscrição</span><select name="enrollmentPolicy" aria-describedby="offeringPolicyNote">
+        ${option('', 'Por definir', offering.enrollmentPolicy)}
+        ${Object.entries(ENROLLMENT_POLICY_LABELS).map(([value, label]) => option(value, label, offering.enrollmentPolicy)).join('')}
+      </select></label>
+      <p class="empty-note" id="offeringPolicyNote">A inscrição aberta só está disponível em turmas gratuitas.</p>
+      <label data-policy-external><span>Endereço da inscrição externa</span><input type="url" name="externalEnrollmentUrl" maxlength="2048" pattern="https://.+" title="O endereço deve começar por https://" placeholder="https://" value="${escapeHtml(offering.externalEnrollmentUrl || '')}"></label>
+      <div class="course-form-grid offering-window-grid">
+        <label><span>Abertura das inscrições (hora de Maputo)</span><input type="datetime-local" name="enrollmentOpensAt" value="${maputoInputValue(offering.enrollmentOpensAt)}"></label>
+        <label><span>Fecho das inscrições (hora de Maputo)</span><input type="datetime-local" name="enrollmentClosesAt" value="${maputoInputValue(offering.enrollmentClosesAt)}"></label>
+      </div>
+      <label class="checkbox-line"><input type="checkbox" name="publicVisible" value="true" ${offering.publicVisible ? 'checked' : ''}><span>Mostrar esta turma na página pública do curso</span></label>
+    </fieldset>
+  `;
+}
+
+function bindOfferingEnrollmentRules(form) {
+  const { priceKind, enrollmentPolicy, publicVisible, priceAmount, externalEnrollmentUrl } = form.elements;
+  const refresh = () => {
+    const paid = priceKind.value === 'PAID';
+    const external = enrollmentPolicy.value === 'EXTERNAL';
+    form.querySelectorAll('[data-price-paid]').forEach((node) => { node.hidden = !paid; });
+    form.querySelectorAll('[data-policy-external]').forEach((node) => { node.hidden = !external; });
+    // Um campo escondido não pode bloquear o envio do formulário.
+    form.querySelectorAll('[data-price-paid] input').forEach((input) => { input.disabled = !paid; });
+    externalEnrollmentUrl.disabled = !external;
+    priceAmount.required = paid;
+    externalEnrollmentUrl.required = external;
+    enrollmentPolicy.querySelector('option[value="OPEN"]').disabled = priceKind.value !== 'FREE';
+    enrollmentPolicy.setCustomValidity(enrollmentPolicy.value === 'OPEN' && priceKind.value !== 'FREE'
+      ? 'A inscrição aberta só está disponível em turmas gratuitas. Escolha outro tipo de inscrição.'
+      : publicVisible.checked && !enrollmentPolicy.value ? 'Escolha o tipo de inscrição antes de mostrar a turma.' : '');
+    priceKind.setCustomValidity(publicVisible.checked && !priceKind.value
+      ? 'Defina o preço antes de mostrar a turma.' : '');
+  };
+  // "input" chega antes de "change": a limpeza geral das mensagens já encontra o campo válido.
+  form.addEventListener('input', refresh);
+  form.addEventListener('change', refresh);
+  refresh();
+}
+
+function offeringEnrollmentRulesPayload(form) {
+  const values = Object.fromEntries(new FormData(form));
+  const moment = (value) => value ? `${value}:00+02:00` : null;
+  return {
+    enrollmentPolicy: values.enrollmentPolicy || null,
+    priceKind: values.priceKind || null,
+    priceAmount: values.priceAmount || null,
+    priceCurrency: values.priceCurrency || null,
+    externalEnrollmentUrl: String(values.externalEnrollmentUrl || '').trim() || null,
+    enrollmentOpensAt: moment(values.enrollmentOpensAt),
+    enrollmentClosesAt: moment(values.enrollmentClosesAt),
+    publicVisible: values.publicVisible === 'true'
+  };
+}
+
 function showCourseOfferingDialog(offeringId = '') {
   const versions = (state.courseStructure?.versions || []).filter((item) => item.status === 'PUBLISHED');
   const existing = (state.courseStructure?.offerings || []).find((item) => item.offeringId === offeringId) || {};
@@ -8540,10 +8680,10 @@ function showCourseOfferingDialog(offeringId = '') {
         <input type="hidden" name="courseId" value="${escapeHtml(course.courseId || '')}">
         <label>
           <span>Versão publicada</span>
-          <select name="courseVersionId" required ${existing.enrollmentCount ? 'disabled' : ''}>
+          <select name="courseVersionId" required ${existing.enrollmentRecordCount ? 'disabled' : ''}>
             ${versions.map((version) => `<option value="${escapeHtml(version.courseVersionId)}" ${version.courseVersionId === selectedVersionId ? 'selected' : ''}>Versão ${escapeHtml(version.versionNumber)} - ${escapeHtml(version.title || '')}</option>`).join('')}
           </select>
-          ${existing.enrollmentCount ? `<input type="hidden" name="courseVersionId" value="${escapeHtml(selectedVersionId)}">` : ''}
+          ${existing.enrollmentRecordCount ? `<input type="hidden" name="courseVersionId" value="${escapeHtml(selectedVersionId)}">` : ''}
         </label>
         <div class="course-form-grid">
           <label><span>Código da edição</span><input name="offeringCode" value="${escapeHtml(existing.offeringCode || '')}" required></label>
@@ -8560,6 +8700,7 @@ function showCourseOfferingDialog(offeringId = '') {
             </select>
           </label>
         </div>
+        ${offeringEnrollmentRulesTemplate(existing)}
         <div class="dialog-actions">
           <button class="button button-secondary" type="button" data-cancel-dialog>Cancelar</button>
           <button class="button button-primary" type="submit" ${versions.length ? '' : 'disabled'}>Guardar edição</button>
@@ -8573,6 +8714,7 @@ function showCourseOfferingDialog(offeringId = '') {
   overlay.addEventListener('click', (event) => {
     if (event.target === overlay) overlay.remove();
   });
+  bindOfferingEnrollmentRules(overlay.querySelector('#courseOfferingForm'));
   overlay.querySelector('#courseOfferingForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!confirmAdminAction('Guardar os dados desta edição/turma?')) return;
@@ -8580,6 +8722,7 @@ function showCourseOfferingDialog(offeringId = '') {
     const button = form.querySelector('button[type="submit"]');
     const values = Object.fromEntries(new FormData(form));
     values.capacity = values.capacity ? Number(values.capacity) : null;
+    Object.assign(values, offeringEnrollmentRulesPayload(form));
     setBusy(button, true, 'A guardar...');
     try {
       await api.adminSaveCourseOffering(values);

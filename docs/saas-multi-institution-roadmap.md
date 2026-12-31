@@ -401,6 +401,17 @@ Regras acordadas em 31 de dezembro de 2026 para a primeira versão:
 
 A política, o prazo e o preço pertencem à edição/turma, não ao curso.
 
+A administração define estas regras ao guardar a turma (`adminSaveCourseOffering`)
+e cancela ou reativa matrículas (`adminSetEnrollmentStatus`):
+
+- só uma matrícula `ACTIVE` pode ser cancelada; o progresso é conservado, a vaga
+  fica livre e o estudante perde o acesso ao curso, ao grupo e às tentativas;
+- reativar exige turma `OPEN` ou `ACTIVE` e vaga disponível;
+- atribuir grupos ou abrir aulas nunca reativa uma matrícula cancelada; voltar a
+  matricular o estudante na turma reativa-a.
+
+A inscrição pelo estudante e o bloco de turmas na página do curso ainda não existem.
+
 Entregas:
 
 - políticas `OPEN`, `APPLICATION`, `INVITE_ONLY` e `EXTERNAL`;
@@ -511,7 +522,7 @@ Antes de M4–M7 precisam de decisão explícita:
 | M4 Administração global | Concluída no âmbito acordado: gestão global e migração `20261013090000` em produção, configuração institucional em rascunho, exportação operacional verificável e arquivo sem apagar históricos; backup real, regras comerciais, restauro automático por tenant e segundo tenant ficam fora deste âmbito |
 | M5 Publicação editorial | Concluída e publicada em produção (`d15f77a`): migração aditiva `20261014090000`, fluxo institucional, projeção pública, isolamento das leituras legadas, auditoria global e interface editorial; 508 testes e QA de navegador aprovados; health, cache, autorização e visibilidade pública confirmados |
 | M6 Agregador público | Planeada |
-| M7 Inscrição/comercialização | Em curso: regras da primeira versão acordadas e migração de dados `20261231040000` preparada, por aplicar em produção |
+| M7 Inscrição/comercialização | Em curso: dados (`20261231040000`) e administração das turmas feitos; faltam a inscrição pelo estudante e a página do curso |
 | M8 Segundo tenant piloto | Bloqueada pelas fases anteriores |
 | M9 Transição da raiz/integrações | Futura |
 

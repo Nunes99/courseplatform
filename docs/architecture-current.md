@@ -184,7 +184,7 @@ No chat, staff ativo pode aceder a salas não diretas; a autorização concreta 
 ### OWNER e ADMIN: gestão
 
 - Media e estudantes: `adminSaveMediaConfig`, `adminCreateStudent`, `adminChangeStudentEmail`, `adminSetStudentStatus`, `adminResetStudentAccessCode`, `adminRestoreCredentials`.
-- Cursos e aprendizagem: `adminSaveCourse`, `adminSaveLesson`, `adminSaveLessonContent`, `adminCreateCourseVersion`, `adminPublishCourseVersion`, `adminSaveCourseOffering`, `adminEnrollStudentsInOffering`, `adminListCourseReconciliationIssues`, `adminSaveGroup`, `adminAssignStudentsToGroup`, `adminSetLessonAccess`, `adminManageLessonProgress`.
+- Cursos e aprendizagem: `adminSaveCourse`, `adminSaveLesson`, `adminSaveLessonContent`, `adminCreateCourseVersion`, `adminPublishCourseVersion`, `adminSaveCourseOffering`, `adminEnrollStudentsInOffering`, `adminSetEnrollmentStatus`, `adminListCourseReconciliationIssues`, `adminSaveGroup`, `adminAssignStudentsToGroup`, `adminSetLessonAccess`, `adminManageLessonProgress`.
 - Certificados: `adminSetCertificateStatus`, `adminRefreshCertificateFormat`, `adminDeleteCertificate`, `adminReviewCertificateRequest`, `adminDeleteCertificateRequest`, `adminSaveCertificateSettings`, `adminSaveCertificateSurvey`, `adminUploadCertificateAsset`, `adminUploadBrandLogo`.
 - Notificações: `adminCreateNotification`, `adminSaveNotificationTemplate`, `adminResetNotificationTemplate`, `adminSaveWhatsAppConfiguration`, `adminSaveEmailConfiguration`, `adminSaveTelegramConfiguration`, `adminRetryNotificationDeliveries`.
 
