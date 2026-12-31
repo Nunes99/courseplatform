@@ -293,7 +293,15 @@ def public_media_config_action(payload: dict[str, Any], *, runtime: CatalogRunti
     read_media_config = runtime.read_media_config
     success = runtime.success
     course_id = payload.get("courseId") or get_settings().default_course_id
-    media = read_media_config(course_id)
+    # The initial institution brands the shared sign-in page; others must be published.
+    hidden = runtime.fetch_one(
+        """select 1 from courseplatform.courses c
+             join courseplatform.organizations o on o.organization_id = c.organization_id
+            where c.course_id = %s and o.organization_id <> %s
+              and not (o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED')""",
+        (course_id, LEGACY_ORGANIZATION_ID),
+    )
+    media = {} if hidden else read_media_config(course_id)
     # Branding is public; course media and lesson links require student authentication.
     return success({"mediaConfig": {"logoUrl": media.get("logoUrl") or "", "videos": []}})
 

@@ -109,9 +109,12 @@ async function main() {
       assert.equal(await page.getByRole('link', { name: 'Ver perfil público' }).getAttribute('href'), '/instituicoes/escola-b');
       await noOverflow('Perfil');
       if (shots) await page.screenshot({ path: path.join(shots, `perfil-${width}.png`), fullPage: true });
+      await page.getByLabel('Descrição').fill('Ainda por guardar');
       await page.getByRole('button', { name: 'Retirar da lista pública' }).click();
       await page.getByText('Não publicado', { exact: true }).waitFor();
       assert.equal(profile.listingStatus, 'HIDDEN');
+      assert.equal(profile.description, 'Texto por guardar');
+      assert.equal(await page.getByLabel('Descrição').inputValue(), 'Ainda por guardar');
       assert.deepEqual(errors, []);
       await page.close();
     }

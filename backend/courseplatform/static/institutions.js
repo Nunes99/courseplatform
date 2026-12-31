@@ -94,7 +94,10 @@ async function load() {
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Tentar novamente';
-    retry.addEventListener('click', load);
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      load();
+    });
     state.append(retry);
   }
 }
