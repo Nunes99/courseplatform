@@ -100,3 +100,53 @@ body:has(.admin-layout) .admin-review-focus .button-primary:hover { border-color
   .admin-operations-focus li { align-items: flex-start; flex-direction: column; gap: 4px; }
   .admin-operations-focus li small { max-width: none; padding-left: 46px; text-align: left; }
 }
+
+/* Área do estudante: prioridades, agenda e percurso */
+.student-attention {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.student-attention h2, .student-calendar-group h3 { margin: 0; }
+.student-attention ul, .missing-modules { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.student-attention li, .missing-modules li { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.student-attention li > div { min-width: 0; }
+.student-attention p { margin: 4px 0 0; color: var(--muted); }
+.student-attention .button { flex: none; }
+.student-calendar-group + .student-calendar-group { margin-top: 20px; }
+.student-calendar-group h3 { font-size: 1rem; }
+.student-calendar-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.lesson-lock-reason { margin: 8px 0 0; color: var(--muted); }
+.missing-modules { width: min(560px, 100%); margin: 16px auto 24px; text-align: left; }
+.missing-modules li { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.lesson-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.lesson-steps > a, .lesson-steps > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.lesson-steps > :last-child { text-align: right; }
+.lesson-steps > a:hover { border-color: var(--accent); }
+.lesson-steps small, .lesson-steps p { margin: 0; color: var(--muted); }
+.mobile-menu button[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+@media (max-width: 680px) {
+  .student-attention { padding: 16px; }
+  .student-attention li { flex-direction: column; align-items: stretch; }
+  .lesson-steps { grid-template-columns: minmax(0, 1fr); }
+  .lesson-steps > span { display: none; }
+  .lesson-steps > :last-child { text-align: left; }
+}
+.student-attention h2, .missing-modules-title { font-size: 1.25rem; }
+.lesson-main > .lesson-steps { margin-top: 20px; }

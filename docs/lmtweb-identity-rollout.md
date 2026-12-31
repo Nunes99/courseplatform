@@ -40,7 +40,7 @@ Segue o plano de design do proprietário. Cada fase tem o seu pull request e só
 | Fase | Âmbito | Depende de | Estado |
 | --- | --- | --- | --- |
 | 1. Descoberta pública | Catálogo, diretório, perfil e detalhe do curso | PR 27 e PR 28 | Implementada; falta rever e integrar |
-| 2. Estudante | Visão geral, curso, aula, atividades, agenda e certificados; retirar o creme de `styles.css` | Fase 1 | Por fazer |
+| 2. Estudante | Visão geral, curso, aula, atividades, agenda e certificados; retirar o creme de `styles.css` | Fase 1 | Implementada, por integrar |
 | 3. Entrada e contexto | Login, recuperação, regresso ao curso e seletor de instituição | PR 30 | Por fazer |
 | 4. Administração institucional | Tarefas, listas, editor de curso e turma, publicação editorial | PR 26 e PR 30 | Por fazer |
 | 5. Inscrição e inicial pública | Bloco de turmas com ação, datas e preço; inicial da plataforma | M7 e M9 do roteiro | Por fazer |

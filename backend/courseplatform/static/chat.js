@@ -417,7 +417,7 @@ export class ChatWorkspace {
 
         <section class="chat-conversation-panel">
           <div class="chat-empty-state">
-            <span class="chat-empty-icon"><img src="${icon('message-square', 'c9a55b')}" alt=""></span>
+            <span class="chat-empty-icon"><img src="${icon('message-square', '1473c8')}" alt=""></span>
             <h3>Escolha uma conversa</h3>
             <p>Partilhe dúvidas, acompanhe o seu grupo e comunique com a equipa de formação.</p>
           </div>
@@ -692,7 +692,7 @@ export class ChatWorkspace {
   renderConversationError(error) {
     const panel = this.mount.querySelector('.chat-conversation-panel');
     if (!panel) return;
-    panel.innerHTML = `<div class="chat-empty-state"><span class="chat-empty-icon"><img src="${icon('message-circle-warning', 'c9a55b')}" alt=""></span><h3>Conversa indisponível</h3><p>${escapeHtml(error.message || 'Tente novamente.')}</p><button class="button button-secondary button-small" type="button">Repetir</button></div>`;
+    panel.innerHTML = `<div class="chat-empty-state"><span class="chat-empty-icon"><img src="${icon('message-circle-warning', '1473c8')}" alt=""></span><h3>Conversa indisponível</h3><p>${escapeHtml(error.message || 'Tente novamente.')}</p><button class="button button-secondary button-small" type="button">Repetir</button></div>`;
     panel.querySelector('button')?.addEventListener('click', () => this.selectRoom(this.activeRoom.roomId, { updateAddress: false }));
   }
 
@@ -744,7 +744,7 @@ export class ChatWorkspace {
 
   messagesTemplate() {
     if (!this.messages.length) {
-      return `<div class="chat-welcome-message"><span><img src="${icon(roomIcon(this.activeRoom.roomType), 'c9a55b')}" alt=""></span><h3>Início da conversa</h3><p>${escapeHtml(this.activeRoom.description || 'Envie a primeira mensagem deste canal.')}</p></div>`;
+      return `<div class="chat-welcome-message"><span><img src="${icon(roomIcon(this.activeRoom.roomType), '1473c8')}" alt=""></span><h3>Início da conversa</h3><p>${escapeHtml(this.activeRoom.description || 'Envie a primeira mensagem deste canal.')}</p></div>`;
     }
     let previousDay = '';
     return this.messages.map((message) => {

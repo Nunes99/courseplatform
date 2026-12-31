@@ -60,7 +60,8 @@ const lucideIconAliases = Object.freeze({
   'video-playlist': 'video'
 });
 const blueIcon = '00365b';
-const goldIcon = 'c9a55b';
+const accentIcon = '1473c8';
+const sidebarIcon = '82c8ff';
 const BRAND_LOGO_ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const BRAND_LOGO_SOURCE_MAX_BYTES = 8 * 1024 * 1024;
 const BRAND_LOGO_STORED_MAX_BYTES = 900 * 1024;
@@ -308,7 +309,7 @@ function renderAdminLogin() {
     <section class="auth-shell">
       <div class="auth-card auth-card-modern">
         <div class="auth-card-accent">
-          <img src="${iconUrl('admin-settings-male', goldIcon)}" alt="">
+          <img src="${iconUrl('admin-settings-male', accentIcon)}" alt="">
           <span>Área reservada</span>
         </div>
 
@@ -705,14 +706,14 @@ function renderAdminShell() {
           <span>Perfil</span>
         </a>
         <button class="admin-nav sidebar-mobile-logout" type="button" data-admin-logout aria-label="Sair" title="Sair">
-          <img src="${iconUrl('log-out', goldIcon)}" alt="">
+          <img src="${iconUrl('log-out', sidebarIcon)}" alt="">
           <span>Sair</span>
         </button>
         <button class="sidebar-collapse-button" type="button" data-sidebar-toggle
           aria-label="${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu lateral"
           aria-expanded="${String(!sidebarCollapsed)}"
           title="${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu lateral">
-          <img src="${iconUrl('panel-left-close', goldIcon)}" alt="">
+          <img src="${iconUrl('panel-left-close', sidebarIcon)}" alt="">
           <span>${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu</span>
         </button>
       </aside>
@@ -842,7 +843,7 @@ async function loadPlatformStatistics(options = {}) {
 function statisticsMetric(iconName, label, value, note = '', tone = '') {
   return `
     <article class="platform-stat-card ${tone ? `is-${tone}` : ''}">
-      <span class="platform-stat-icon"><img src="${iconUrl(iconName, goldIcon)}" alt=""></span>
+      <span class="platform-stat-icon"><img src="${iconUrl(iconName, accentIcon)}" alt=""></span>
       <div><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong><small>${escapeHtml(note)}</small></div>
     </article>
   `;
@@ -1190,13 +1191,13 @@ function renderNotificationManagement() {
     </div>
 
     <section class="admin-summary-grid notification-summary-grid">
-      <article class="insight-card"><img src="${iconUrl('bell', goldIcon)}" alt=""><div><span>Internas</span><strong>${Number(summary.internalTotal || 0)}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('mail-check', goldIcon)}" alt=""><div><span>Emails enviados</span><strong>${Number(summary.emailSent || 0)}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('message-circle-check', goldIcon)}" alt=""><div><span>WhatsApp aceites</span><strong>${Number(summary.whatsappSent || 0)}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('send', goldIcon)}" alt=""><div><span>Telegram aceites</span><strong>${Number(summary.telegramSent || 0)}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('bell-ring', goldIcon)}" alt=""><div><span>Push entregues</span><strong>${Number(summary.pushSent || 0)}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('clock-3', goldIcon)}" alt=""><div><span>Entregas pendentes</span><strong>${pendingDeliveries}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('circle-alert', goldIcon)}" alt=""><div><span>Entregas com falha</span><strong>${failedDeliveries}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('bell', accentIcon)}" alt=""><div><span>Internas</span><strong>${Number(summary.internalTotal || 0)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('mail-check', accentIcon)}" alt=""><div><span>Emails enviados</span><strong>${Number(summary.emailSent || 0)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('message-circle-check', accentIcon)}" alt=""><div><span>WhatsApp aceites</span><strong>${Number(summary.whatsappSent || 0)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('send', accentIcon)}" alt=""><div><span>Telegram aceites</span><strong>${Number(summary.telegramSent || 0)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('bell-ring', accentIcon)}" alt=""><div><span>Push entregues</span><strong>${Number(summary.pushSent || 0)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('clock-3', accentIcon)}" alt=""><div><span>Entregas pendentes</span><strong>${pendingDeliveries}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('circle-alert', accentIcon)}" alt=""><div><span>Entregas com falha</span><strong>${failedDeliveries}</strong></div></article>
     </section>
 
     <section class="notification-admin-grid">
@@ -1211,7 +1212,7 @@ function renderNotificationManagement() {
               <div class="notification-recipient-toolbar">
                 <label class="notification-recipient-search">
                   <span class="sr-only">Pesquisar estudantes</span>
-                  <img src="${iconUrl('search', goldIcon)}" alt="">
+                  <img src="${iconUrl('search', accentIcon)}" alt="">
                   <input id="notificationStudentSearch" type="search"
                     placeholder="Pesquisar por nome, ID público, email ou telefone"
                     aria-controls="notificationRecipientList" autocomplete="off" spellcheck="false">
@@ -1343,7 +1344,7 @@ function renderNotificationManagement() {
               </label>
             ` : ''}
             <div class="whatsapp-security-note ${whatsapp.encryptionKeyConfigured ? 'is-secure' : 'is-warning'}">
-              <img src="${iconUrl(whatsapp.encryptionKeyConfigured ? 'shield-check' : 'triangle-alert', whatsapp.encryptionKeyConfigured ? blueIcon : goldIcon)}" alt="">
+              <img src="${iconUrl(whatsapp.encryptionKeyConfigured ? 'shield-check' : 'triangle-alert', whatsapp.encryptionKeyConfigured ? blueIcon : accentIcon)}" alt="">
               <span>${whatsapp.encryptionKeyConfigured
                 ? 'O token é encriptado antes de ser guardado e nunca é apresentado novamente.'
                 : 'Defina NOTIFICATION_CONFIG_ENCRYPTION_KEY no servidor para guardar ou substituir credenciais por este painel.'}</span>
@@ -1415,7 +1416,7 @@ function renderNotificationManagement() {
               </label>
             ` : ''}
             <div class="notification-security-note ${email.encryptionKeyConfigured === false ? 'is-warning' : 'is-secure'}">
-              <img src="${iconUrl(email.encryptionKeyConfigured === false ? 'triangle-alert' : 'shield-check', email.encryptionKeyConfigured === false ? goldIcon : blueIcon)}" alt="">
+              <img src="${iconUrl(email.encryptionKeyConfigured === false ? 'triangle-alert' : 'shield-check', email.encryptionKeyConfigured === false ? accentIcon : blueIcon)}" alt="">
               <span>${email.encryptionKeyConfigured === false
                 ? 'Configure a chave de encriptação no servidor antes de guardar a palavra-passe SMTP.'
                 : 'A palavra-passe é encriptada antes de ser guardada e nunca é apresentada novamente.'}</span>
@@ -1475,7 +1476,7 @@ function renderNotificationManagement() {
               </label>
             ` : ''}
             <div class="notification-security-note ${telegram.encryptionKeyConfigured === false ? 'is-warning' : 'is-secure'}">
-              <img src="${iconUrl(telegram.encryptionKeyConfigured === false ? 'triangle-alert' : 'shield-check', telegram.encryptionKeyConfigured === false ? goldIcon : blueIcon)}" alt="">
+              <img src="${iconUrl(telegram.encryptionKeyConfigured === false ? 'triangle-alert' : 'shield-check', telegram.encryptionKeyConfigured === false ? accentIcon : blueIcon)}" alt="">
               <span>${telegram.encryptionKeyConfigured === false
                 ? 'Configure a chave de encriptação no servidor antes de guardar o token do bot.'
                 : 'O token é encriptado antes de ser guardado e nunca é apresentado novamente.'}</span>
@@ -1509,7 +1510,7 @@ function renderNotificationManagement() {
           <div><dt>Service worker</dt><dd>Incluído na aplicação</dd></div>
         </dl>
         <div class="notification-security-note ${push.configured ? 'is-secure' : 'is-warning'}">
-          <img src="${iconUrl(push.configured ? 'shield-check' : 'triangle-alert', push.configured ? blueIcon : goldIcon)}" alt="">
+          <img src="${iconUrl(push.configured ? 'shield-check' : 'triangle-alert', push.configured ? blueIcon : accentIcon)}" alt="">
           <span>${push.configured
             ? 'Os estudantes podem autorizar notificações individualmente em cada dispositivo.'
             : 'Defina WEB_PUSH_ENABLED, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY e VAPID_SUBJECT nas variáveis do servidor.'}</span>
@@ -1900,7 +1901,7 @@ function adminEmptyStateTemplate(title, description, actionId = '', actionLabel 
   return `
     <div class="view-empty-state" role="status">
       <span class="view-state-icon" aria-hidden="true">
-        <img src="${iconUrl('search-x', goldIcon)}" alt="">
+        <img src="${iconUrl('search-x', accentIcon)}" alt="">
       </span>
       <div>
         <h2>${escapeHtml(title)}</h2>
@@ -1923,7 +1924,7 @@ function renderAdminLoadError(error, retry) {
   main.innerHTML = `
     <section class="view-state view-state-error" role="alert">
       <span class="view-state-icon" aria-hidden="true">
-        <img src="${iconUrl('circle-alert', goldIcon)}" alt="">
+        <img src="${iconUrl('circle-alert', accentIcon)}" alt="">
       </span>
       <div>
         <p class="eyebrow">Ligação interrompida</p>
@@ -1965,7 +1966,7 @@ function renderCredentialsManagement() {
 
     <section class="credential-management-grid">
       <article class="credential-management-card">
-        <img src="${iconUrl('student-male', goldIcon)}" alt="">
+        <img src="${iconUrl('student-male', accentIcon)}" alt="">
         <div>
           <span>Estudantes</span>
           <h2>Restaurar acesso dos participantes</h2>
@@ -1978,7 +1979,7 @@ function renderCredentialsManagement() {
 
       ${canRestoreStaff ? `
         <article class="credential-management-card">
-          <img src="${iconUrl('conference-call', goldIcon)}" alt="">
+          <img src="${iconUrl('conference-call', accentIcon)}" alt="">
           <div>
             <span>Staff</span>
             <h2>Restaurar acesso administrativo</h2>
@@ -1990,7 +1991,7 @@ function renderCredentialsManagement() {
         </article>
 
         <article class="credential-management-card">
-          <img src="${iconUrl('key', goldIcon)}" alt="">
+          <img src="${iconUrl('key', accentIcon)}" alt="">
           <div>
             <span>Lote completo</span>
             <h2>Tratar estudantes e staff</h2>
@@ -2070,15 +2071,15 @@ function renderStaff() {
 
     <section class="admin-summary-grid">
       <article class="insight-card">
-        <img src="${iconUrl('conference-call', goldIcon)}" alt="">
+        <img src="${iconUrl('conference-call', accentIcon)}" alt="">
         <div><span>Total</span><strong>${totalStaff}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('ok', goldIcon)}" alt="">
+        <img src="${iconUrl('ok', accentIcon)}" alt="">
         <div><span>Ativos</span><strong>${activeCount}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('inspection', goldIcon)}" alt="">
+        <img src="${iconUrl('inspection', accentIcon)}" alt="">
         <div><span>Revisores</span><strong>${reviewerCount}</strong></div>
       </article>
     </section>
@@ -2907,19 +2908,19 @@ function renderCertifications() {
 
     <section class="admin-summary-grid" aria-label="Resumo de certificações">
       <article class="insight-card">
-        <img src="${iconUrl('time', goldIcon)}" alt="">
+        <img src="${iconUrl('time', accentIcon)}" alt="">
         <div><span>Pendentes</span><strong>${pendingCount}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('ok', goldIcon)}" alt="">
+        <img src="${iconUrl('ok', accentIcon)}" alt="">
         <div><span>Emitidos</span><strong>${certificates.length || approvedCount}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('lock', goldIcon)}" alt="">
+        <img src="${iconUrl('lock', accentIcon)}" alt="">
         <div><span>Bloqueados</span><strong>${blockedCount}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('cancel', goldIcon)}" alt="">
+        <img src="${iconUrl('cancel', accentIcon)}" alt="">
         <div><span>Rejeitados/apagados</span><strong>${rejectedCount + deletedCount}</strong></div>
       </article>
     </section>
@@ -4217,9 +4218,9 @@ function renderGradebook() {
       <div class="admin-page-actions"><button class="button button-secondary" id="exportGradebook" ${entries.length ? '' : 'disabled'}>Exportar CSV</button><button class="button button-primary" id="refreshGradebook">Atualizar</button></div>
     </div>
     <section class="admin-summary-grid" aria-label="Resumo da pauta">
-      <article class="insight-card"><img src="${iconUrl('users', goldIcon)}" alt=""><div><span>Matrículas visíveis</span><strong>${entries.length}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('circle-check', goldIcon)}" alt=""><div><span>Concluídas</span><strong>${completed}</strong></div></article>
-      <article class="insight-card"><img src="${iconUrl('chart-no-axes-combined', goldIcon)}" alt=""><div><span>Média</span><strong>${escapeHtml(averageScore)}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('users', accentIcon)}" alt=""><div><span>Matrículas visíveis</span><strong>${entries.length}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('circle-check', accentIcon)}" alt=""><div><span>Concluídas</span><strong>${completed}</strong></div></article>
+      <article class="insight-card"><img src="${iconUrl('chart-no-axes-combined', accentIcon)}" alt=""><div><span>Média</span><strong>${escapeHtml(averageScore)}</strong></div></article>
     </section>
     <form class="admin-filter-bar" id="gradebookFilters" aria-label="Filtros da pauta">
       <label class="admin-filter-search"><span>Pesquisar</span><input name="query" value="${escapeHtml(state.gradebookFilters.query)}" placeholder="Nome, email, ID, turma ou grupo"></label>
@@ -4441,21 +4442,21 @@ function renderPending() {
 
     <section class="admin-summary-grid" aria-label="Resumo de avaliação">
       <article class="insight-card">
-        <img src="${iconUrl('inbox', goldIcon)}" alt="">
+        <img src="${iconUrl('inbox', accentIcon)}" alt="">
         <div>
           <span>Submissões</span>
           <strong>${state.pending.length}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('student-male', goldIcon)}" alt="">
+        <img src="${iconUrl('student-male', accentIcon)}" alt="">
         <div>
           <span>Participantes</span>
           <strong>${uniqueStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('documents', goldIcon)}" alt="">
+        <img src="${iconUrl('documents', accentIcon)}" alt="">
         <div>
           <span>Ficheiros</span>
           <strong>${fileTotal}</strong>
@@ -4533,35 +4534,35 @@ function renderSubmissionsV2() {
 
     <section class="admin-summary-grid" aria-label="Resumo de avaliação">
       <article class="insight-card">
-        <img src="${iconUrl('inbox', goldIcon)}" alt="">
+        <img src="${iconUrl('inbox', accentIcon)}" alt="">
         <div>
           <span>Visíveis</span>
           <strong>${visibleSubmissions.length}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('time-machine', goldIcon)}" alt="">
+        <img src="${iconUrl('time-machine', accentIcon)}" alt="">
         <div>
           <span>Pendentes</span>
           <strong>${pendingCount}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('ok', goldIcon)}" alt="">
+        <img src="${iconUrl('ok', accentIcon)}" alt="">
         <div>
           <span>Aprovadas</span>
           <strong>${approvedCount}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('student-male', goldIcon)}" alt="">
+        <img src="${iconUrl('student-male', accentIcon)}" alt="">
         <div>
           <span>Participantes</span>
           <strong>${uniqueStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('documents', goldIcon)}" alt="">
+        <img src="${iconUrl('documents', accentIcon)}" alt="">
         <div>
           <span>Ficheiros</span>
           <strong>${fileTotal}</strong>
@@ -5620,21 +5621,21 @@ function renderStudents() {
 
     <section class="admin-summary-grid" aria-label="Resumo de participantes">
       <article class="insight-card">
-        <img src="${iconUrl('conference-call', goldIcon)}" alt="">
+        <img src="${iconUrl('conference-call', accentIcon)}" alt="">
         <div>
           <span>Total</span>
           <strong>${state.students.length}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('ok', goldIcon)}" alt="">
+        <img src="${iconUrl('ok', accentIcon)}" alt="">
         <div>
           <span>Ativos</span>
           <strong>${activeStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('combo-chart', goldIcon)}" alt="">
+        <img src="${iconUrl('combo-chart', accentIcon)}" alt="">
         <div>
           <span>Progresso médio</span>
           <strong>${avgProgress}%</strong>
@@ -5716,35 +5717,35 @@ function renderStudentsV2() {
 
     <section class="admin-summary-grid" aria-label="Resumo de participantes">
       <article class="insight-card">
-        <img src="${iconUrl('conference-call', goldIcon)}" alt="">
+        <img src="${iconUrl('conference-call', accentIcon)}" alt="">
         <div>
           <span>Total</span>
           <strong>${totalStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('ok', goldIcon)}" alt="">
+        <img src="${iconUrl('ok', accentIcon)}" alt="">
         <div>
           <span>Ativos</span>
           <strong>${activeStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('combo-chart', goldIcon)}" alt="">
+        <img src="${iconUrl('combo-chart', accentIcon)}" alt="">
         <div>
           <span>Progresso médio</span>
           <strong>${avgProgress}%</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('diploma', goldIcon)}" alt="">
+        <img src="${iconUrl('diploma', accentIcon)}" alt="">
         <div>
           <span>Concluídos</span>
           <strong>${completedStudents}</strong>
         </div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('lock', goldIcon)}" alt="">
+        <img src="${iconUrl('lock', accentIcon)}" alt="">
         <div>
           <span>Bloqueados</span>
           <strong>${blockedStudents}</strong>
@@ -9527,7 +9528,7 @@ function updateThemeIcons(theme) {
   document.querySelectorAll(`img[src^="${lucideIconsBase}/"]`).forEach((image) => {
     const url = new URL(image.src);
     const currentColor = (url.searchParams.get('color') || '').replace('#', '').toLowerCase();
-    const originalColor = image.dataset.iconColor || (currentColor === 'ffffff' ? goldIcon : currentColor);
+    const originalColor = image.dataset.iconColor || (currentColor === 'ffffff' ? accentIcon : currentColor);
     image.dataset.iconColor = originalColor;
     url.searchParams.set('color', `#${theme === 'dark' ? 'ffffff' : originalColor}`);
     image.src = url.toString();
