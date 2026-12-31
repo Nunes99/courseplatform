@@ -82,7 +82,8 @@ async function main() {
           state.admin = { adminId: 'ADMIN-QA', fullName: 'Admin QA', role: 'OWNER' };
           renderAdminShell(); clearInterval(adminPresencePollId);
           location.hash = '#/editorial'; await loadEditorialManagement();
-        };`;
+        };
+        window.__qaStatistics = (data) => { state.statistics = data; renderPlatformStatistics(); };`;
         const contentType = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'application/javascript';
         return route.fulfill({ contentType, body });
       } catch {
@@ -126,6 +127,33 @@ async function main() {
     await page.getByText('Rascunho atualizado.').waitFor();
     assert.equal(entries[0].slug, 'curso-atualizado');
     assert.deepEqual(actions.filter(item => item.payload.action).map(item => item.payload.action), ['SUBMIT', 'PUBLISH', 'WITHDRAW', 'REOPEN']);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => window.__qaStatistics({
+      summary: { activeStudents: 27, onlineStudents: 4, activeCourses: 2, enrollments: 31, pendingReviews: 8, issuedCertificates: 12 },
+      engagement: { active30Days: 23, messages7Days: 15 },
+      operations: { failedDeliveries: 2, pendingCertificates: 3, openChatReports: 1, expiredAttempts: 0, inactiveStudents: 4 },
+      performance: {}, courses: [], activity: []
+    }));
+    assert.ok(await page.locator('.admin-command-layout').isVisible());
+    assert.equal(await page.locator('.admin-command-layout .admin-review-focus > strong').innerText(), '8');
+    assert.equal(await page.locator('.admin-command-layout a[href="#/pending"]').count(), 1);
+    const sectionGap = await page.evaluate(() => document.querySelector('.platform-stat-grid').getBoundingClientRect().top
+      - document.querySelector('.admin-command-layout').getBoundingClientRect().bottom);
+    assert.ok(sectionGap >= 16 && sectionGap <= 32, `Espaçamento inconsistente: ${sectionGap}px`);
+    if (process.env.WORKSPACE_SCREENSHOTS) {
+      const output = path.join(root, 'tmp', 'ui', 'workspace-redesign');
+      await fs.mkdir(output, { recursive: true });
+      await page.screenshot({ path: path.join(output, 'admin-1440.png') });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.locator('.admin-sidebar').evaluate(element => element.getBoundingClientRect().right <= 0));
+    if (process.env.WORKSPACE_SCREENSHOTS) await page.screenshot({ path: path.join(root, 'tmp', 'ui', 'workspace-redesign', 'admin-390.png') });
+    for (const width of [320, 768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Deslocamento horizontal a ${width}px`);
+    }
     assert.deepEqual(errors, []);
     console.log('M5 editorial browser QA: desktop, mobile, publicação, retirada e revisão aprovados.');
   } finally {

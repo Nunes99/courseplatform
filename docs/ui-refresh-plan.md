@@ -27,6 +27,14 @@ Os dados existentes determinam os componentes: não apresentar avaliações, pre
 
 A administração global foi alinhada com a paleta institucional e passou a manter a navegação visível em tablet e telemóvel. A revisão funcional/visual de cada fluxo autenticado continua a ser validada pelas suas próprias páginas e testes; esta harmonização não altera permissões, contratos ou regras de negócio.
 
+## Reestruturação dos painéis iniciais
+
+Observado no código: a visão inicial do estudante montava um ecrã completo que era imediatamente substituído por outro, e a próxima aula aparecia apenas como um dos quatro cartões de resumo. No painel institucional, os indicadores antecediam as tarefas pendentes. Isto deixava as ações prioritárias visualmente equivalentes a informação secundária.
+
+Aplicado: o estudante encontra primeiro o curso, a próxima aula e a ação para continuar, com o progresso numa coluna própria; prazo, pendências e feedback vêm a seguir. O administrador encontra primeiro avaliações por tratar e alertas operacionais; indicadores, desempenho e tabela de cursos passam a apoiar a decisão. A renderização transitória duplicada foi eliminada. Os mesmos dados, estados, destinos e permissões continuam em uso.
+
+Critérios de aceitação: próxima ação identificável sem percorrer cartões de métricas; ações principais operáveis por teclado e toque; estado e progresso expressos em texto; sem deslocamento horizontal a 320/390 px; leitura coerente no desktop. Os testes de navegador usam dados sintéticos e verificam a estrutura, navegação e ausência de erros. As páginas de cursos, aulas, perfil, certificados e restantes fluxos administrativos ainda requerem revisão estrutural própria antes de declarar a plataforma inteira redesenhada.
+
 ## Ordem de execução
 
 1. **Catálogo público M6:** `/explorar`, perfil institucional e detalhe de curso. Atualizar hero, filtros, cartões, estados vazios, navegação e modo escuro; validar 320/768/1440 px, zoom 200%, teclado e regressões. Primeira versão publicada. A revisão estrutural seguinte coloca a pesquisa no hero, seguida por filtros e resultados; inspira-se na hierarquia de descoberta de edX e Udemy sem copiar marca ou conteúdo, e utiliza apenas campos existentes no catálogo.

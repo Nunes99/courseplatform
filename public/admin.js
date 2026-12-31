@@ -856,29 +856,46 @@ function renderPlatformStatistics() {
   const activity = Array.isArray(data.activity) ? data.activity : [];
   const maximumActivity = Math.max(1, ...activity.flatMap((item) => [Number(item.messages || 0), Number(item.submissions || 0)]));
   const operationalItems = [
-    ['Falhas de envio', operations.failedDeliveries, 'triangle-alert', 'Notificações externas que precisam de nova tentativa.'],
-    ['Certificados pendentes', operations.pendingCertificates, 'award', 'Pedidos aguardando análise ou confirmação.'],
-    ['Relatos no chat', operations.openChatReports, 'flag', 'Mensagens denunciadas aguardando moderação.'],
-    ['Prazos excedidos', operations.expiredAttempts, 'clock-alert', 'Tentativas cujo tempo terminou.'],
-    ['Contas inativas', operations.inactiveStudents, 'user-round-x', 'Estudantes bloqueados ou inativos.']
+    ['Falhas de envio', operations.failedDeliveries, 'Notificações externas que precisam de nova tentativa.'],
+    ['Certificados pendentes', operations.pendingCertificates, 'Pedidos aguardando análise ou confirmação.'],
+    ['Relatos no chat', operations.openChatReports, 'Mensagens denunciadas aguardando moderação.'],
+    ['Prazos excedidos', operations.expiredAttempts, 'Tentativas cujo tempo terminou.'],
+    ['Contas inativas', operations.inactiveStudents, 'Estudantes bloqueados ou inativos.']
   ];
   main.innerHTML = `
     <section class="admin-page-heading platform-statistics-heading">
       <div>
         <p class="eyebrow">Visão operacional</p>
-        <h1>Indicadores da plataforma</h1>
-        <p>Acompanhe participação, desempenho académico e pontos que exigem atenção.</p>
+        <h1>Visão geral da formação</h1>
+        <p>Trate primeiro as pendências e acompanhe os resultados da formação.</p>
       </div>
       <button class="button button-secondary button-small" type="button" id="refreshPlatformStatistics">
         <img src="${iconUrl('refresh-cw', blueIcon)}" alt="">Atualizar
       </button>
     </section>
 
+    <section class="admin-command-layout" aria-label="Trabalho prioritário">
+      <article class="admin-review-focus">
+        <p class="eyebrow">A tratar primeiro</p>
+        <h2>Avaliações pendentes</h2>
+        <strong>${Number(summary.pendingReviews || 0)}</strong>
+        <p>${Number(summary.pendingReviews || 0) ? 'Submissões aguardam análise ou feedback.' : 'Não há submissões pendentes de avaliação.'}</p>
+        <a class="button button-primary" href="#/pending">Abrir submissões</a>
+      </article>
+      <article class="admin-operations-focus">
+        <div class="platform-panel-heading"><div><p class="eyebrow">Atenção operacional</p><h2>Situações a acompanhar</h2></div></div>
+        <ul>
+          ${operationalItems.map(([label, value, description]) => `
+            <li><span><strong>${Number(value || 0)}</strong><b>${escapeHtml(label)}</b></span><small>${escapeHtml(Number(value || 0) ? description : 'Sem ocorrências pendentes.')}</small></li>
+          `).join('')}
+        </ul>
+      </article>
+    </section>
+
     <section class="platform-stat-grid" aria-label="Indicadores principais">
       ${statisticsMetric('users', 'Estudantes ativos', Number(summary.activeStudents || 0), `${Number(engagement.active30Days || 0)} ativos nos últimos 30 dias`)}
       ${statisticsMetric('radio', 'Online agora', Number(summary.onlineStudents || 0), 'Presença atualizada em tempo real', 'online')}
       ${statisticsMetric('book-open', 'Cursos ativos', Number(summary.activeCourses || 0), `${Number(summary.enrollments || 0)} matrículas ativas`)}
-      ${statisticsMetric('clipboard-check', 'Avaliações pendentes', Number(summary.pendingReviews || 0), 'Submissões por analisar', Number(summary.pendingReviews || 0) ? 'attention' : '')}
       ${statisticsMetric('award', 'Certificados emitidos', Number(summary.issuedCertificates || 0), `${Number(operations.pendingCertificates || 0)} pedidos pendentes`)}
       ${statisticsMetric('message-square', 'Mensagens em 7 dias', Number(engagement.messages7Days || 0), 'Comunicação interna da plataforma')}
     </section>
@@ -919,18 +936,6 @@ function renderPlatformStatistics() {
           }).join('') || '<div class="empty-note">Ainda não existem dados de atividade.</div>'}
         </div>
       </article>
-    </section>
-
-    <section class="admin-content-panel platform-operations-panel">
-      <div class="platform-panel-heading"><div><p class="eyebrow">Atenção operacional</p><h2>Situações a acompanhar</h2></div></div>
-      <div class="platform-operation-grid">
-        ${operationalItems.map(([label, value, itemIcon, description]) => `
-          <article class="platform-operation-item ${Number(value || 0) ? 'has-alert' : 'is-clear'}">
-            <span><img src="${iconUrl(Number(value || 0) ? itemIcon : 'circle-check', Number(value || 0) ? 'c9a55b' : '168764')}" alt=""></span>
-            <div><strong>${Number(value || 0)}</strong><b>${escapeHtml(label)}</b><small>${escapeHtml(Number(value || 0) ? description : 'Sem ocorrências pendentes.')}</small></div>
-          </article>
-        `).join('')}
-      </div>
     </section>
 
     <section class="admin-content-panel platform-course-panel">
