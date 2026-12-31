@@ -1,9 +1,9 @@
 -- Isolamento: um estudante criado por outra instituicao nao pode herdar acesso
 -- a instituicao inicial. Segue o contrato ja usado em admins (M4).
 --
--- Publicar primeiro o backend que aceita 20261013090000 e 20261231060000 e so
--- depois aplicar este ficheiro: o backend anterior recusa a nova versao e o site
--- ficaria indisponivel. Entre os dois passos, so a criacao de estudantes falha.
+-- Aplicar antes de publicar o codigo que cria estudantes com esta coluna. O
+-- codigo anterior continua a funcionar: a coluna tem valor por omissao e a versao
+-- "application", que ele compara por igualdade, nao muda.
 
 set lock_timeout = '5s';
 set statement_timeout = '120s';
@@ -87,7 +87,7 @@ end
 $$;
 
 insert into courseplatform.schema_versions(component, version, applied_at)
-values ('application', 20261231060000, now())
+values ('tenancy', 20261231060000, now())
 on conflict (component) do update
 set version = excluded.version,
     applied_at = excluded.applied_at
