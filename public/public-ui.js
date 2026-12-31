@@ -1,5 +1,7 @@
 // Comportamento e componentes comuns às páginas públicas da LMTWEB.
 const RETURN_KEY = 'lmtwebCatalogReturn';
+// O número vem do endereço e dimensiona a lista de cursores guardada.
+const MAX_PAGE = 1000;
 const LANGUAGES = { pt: 'Português', en: 'Inglês', fr: 'Francês', es: 'Espanhol' };
 
 export function languageName(code) {
@@ -16,6 +18,16 @@ export function element(tag, className = '', text = '') {
 
 function readSession(key) {
   try { return sessionStorage.getItem(key) || ''; } catch { return ''; }
+}
+
+// Junta sugestões vistas nesta visita, para um filtro ativo não esconder as restantes.
+export function rememberOptions(name, values) {
+  const key = `lmtwebOptions:${name}`;
+  let known = [];
+  try { known = JSON.parse(readSession(key)); } catch { known = []; }
+  const all = [...new Set([...(Array.isArray(known) ? known : []), ...values])].filter(Boolean);
+  writeSession(key, JSON.stringify(all));
+  return all;
 }
 
 function writeSession(key, value) {
@@ -96,6 +108,8 @@ export function setupReturnLink(link) {
   else if (stored.startsWith('/instituicoes')) label.textContent = 'Voltar às instituições';
   link.addEventListener('click', event => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !document.referrer) return;
+    // Num separador novo não há para onde recuar: segue-se o endereço guardado.
+    if (history.length < 2) return;
     const previous = new URL(document.referrer);
     if (previous.origin !== location.origin || previous.pathname + previous.search !== stored) return;
     // Recuar no histórico conserva também a posição na lista.
@@ -205,7 +219,7 @@ export function showItems({ list, state }, items) {
 
 export function pageNumber(params) {
   const page = Number(params.get('page'));
-  return params.get('cursor') ? (Number.isInteger(page) && page > 1 ? page : 2) : 1;
+  return params.get('cursor') ? (Number.isInteger(page) && page > 1 && page <= MAX_PAGE ? page : 2) : 1;
 }
 
 export function countLabel(total, singular, plural, params, nextCursor) {
