@@ -108,9 +108,26 @@ async function main() {
     });
 
     await page.goto(`${base}/platform`);
-    await page.getByLabel('Email').fill('operator@example.test');
+    assert.ok(await page.getByLabel('Nome da instituição').isVisible());
+    assert.ok(await page.getByLabel('Email institucional').isVisible());
+    await page.getByLabel('Email', { exact: true }).fill('operator@example.test');
     await page.getByLabel('Palavra-passe').fill('password');
     await page.getByRole('button', { name: 'Entrar na administração global' }).click();
+    await page.getByRole('navigation', { name: 'Administração global' }).waitFor({ state: 'visible' });
+    for (const width of [320, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const nav = page.getByRole('navigation', { name: 'Administração global' });
+      assert.ok(await nav.getByRole('link', { name: 'Instituições' }).isVisible(), `Navegação indisponível a ${width}px`);
+      assert.ok(await page.getByRole('button', { name: 'Terminar sessão' }).isVisible(), `Saída indisponível a ${width}px`);
+      const layout = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: innerWidth }));
+      assert.ok(layout.document <= layout.viewport, `Deslocamento horizontal a ${width}px: ${JSON.stringify(layout)}`);
+      if (width === 320) await page.screenshot({ path: path.join(output, 'dashboard-320.png') });
+      await nav.getByRole('link', { name: 'Instituições' }).click();
+      assert.equal(new URL(page.url()).hash, '#organizations');
+      assert.equal(await nav.getByRole('link', { name: 'Instituições' }).getAttribute('aria-current'), 'location');
+      await nav.getByRole('link', { name: 'Visão geral' }).click();
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
     await page.getByRole('button', { name: 'Rever pedido' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Nova Instituição' });

@@ -12,6 +12,21 @@ As referências [edX](https://www.edx.org/) e [Udemy](https://www.udemy.com/) mo
 
 Para as áreas autenticadas, adaptar o mesmo princípio de prioridade, não o layout de marketplace: a próxima ação do estudante deve anteceder conteúdo secundário; no admin, alertas e avaliações pendentes devem anteceder relatórios e configurações.
 
+## Aplicação do sistema de descoberta à plataforma
+
+O catálogo serve de referência para a **clareza da tarefa**, não para repetir o seu hero ou os seus cartões em cada painel. O público e a pergunta principal mudam por área:
+
+| Área | Jornada e pergunta principal | Hierarquia visual |
+| --- | --- | --- |
+| Catálogo público | Entrar → pesquisar → refinar → comparar → detalhe → entrar. «Que formação corresponde ao meu objetivo?» | Pesquisa, filtros, contagem, cursos publicados, informação institucional e ação. |
+| Estudante | Entrar → identificar próximo passo → consultar curso/aula → executar → acompanhar resultado. «O que devo fazer agora?» | Continuação, prazos, progresso, materiais, submissões e feedback. |
+| Administração institucional | Entrar → identificar pendências → filtrar → abrir registo → decidir → confirmar. «O que exige atenção?» | Indicadores, filas, tabelas/listas, detalhe e ações auditáveis. |
+| Administração global | Entrar → ver instituições e pedidos → selecionar → rever → confirmar. «Qual instituição precisa de intervenção?» | Resumo operacional, instituições, adesões, auditoria, diálogos e estados. |
+
+Os dados existentes determinam os componentes: não apresentar avaliações, preços, categorias ou contagens inventadas. Em todas as áreas, manter nome e ação visíveis nos estados vazio, carregando, erro e indisponível; preservar filtros e contexto quando a navegação o permitir. A cor não substitui o texto dos estados. A mesma escala de espaçamento, tipografia Manrope/Inter, bordas subtis, botões compactos e foco visível aplica-se a todas as superfícies, respeitando a densidade própria de cada painel.
+
+A administração global foi alinhada com a paleta institucional e passou a manter a navegação visível em tablet e telemóvel. A revisão funcional/visual de cada fluxo autenticado continua a ser validada pelas suas próprias páginas e testes; esta harmonização não altera permissões, contratos ou regras de negócio.
+
 ## Ordem de execução
 
 1. **Catálogo público M6:** `/explorar`, perfil institucional e detalhe de curso. Atualizar hero, filtros, cartões, estados vazios, navegação e modo escuro; validar 320/768/1440 px, zoom 200%, teclado e regressões. Primeira versão publicada. A revisão estrutural seguinte coloca a pesquisa no hero, seguida por filtros e resultados; inspira-se na hierarquia de descoberta de edX e Udemy sem copiar marca ou conteúdo, e utiliza apenas campos existentes no catálogo.

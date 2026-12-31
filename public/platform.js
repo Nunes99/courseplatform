@@ -29,6 +29,17 @@ function showToast(message) {
   showToast.timer = window.setTimeout(() => { toast.hidden = true; }, 4500);
 }
 
+function syncPlatformNav() {
+  const active = ['#overview', '#organizations', '#onboarding', '#editorial-audit'].includes(location.hash)
+    ? location.hash : '#overview';
+  root.querySelectorAll('.platform-nav a').forEach(link => {
+    if (link.getAttribute('href') === active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+
+window.addEventListener('hashchange', syncPlatformNav);
+
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   const token = sessionStorage.getItem(TOKEN_KEY);
@@ -66,15 +77,15 @@ function renderEntry() {
             <p>Registe os dados iniciais da instituição. A candidatura será analisada antes de qualquer ambiente ser criado ou ativado.</p>
           </div>
           <form class="onboarding-form" id="onboardingForm">
-            <div class="field"><label>Nome da instituição</label><input name="displayName" maxlength="160" required></div>
-            <div class="field"><label>Identificador público</label><input name="requestedSlug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="nome-da-instituicao" maxlength="80" required></div>
-            <div class="field"><label>Nome legal</label><input name="legalName" maxlength="200"></div>
-            <div class="field"><label>País</label><input name="countryCode" maxlength="3" placeholder="MZ"></div>
-            <div class="field"><label>Responsável</label><input name="contactName" maxlength="160" required></div>
-            <div class="field"><label>Email institucional</label><input name="contactEmail" type="email" maxlength="320" required></div>
-            <div class="field"><label>Telefone</label><input name="contactPhone" maxlength="40"></div>
-            <div class="field"><label>Website</label><input name="websiteUrl" type="url" maxlength="500" placeholder="https://"></div>
-            <div class="field field-wide"><label>Contexto e necessidades</label><textarea name="applicantNotes" maxlength="2000"></textarea></div>
+            <div class="field"><label for="onboardingDisplayName">Nome da instituição</label><input id="onboardingDisplayName" name="displayName" maxlength="160" required></div>
+            <div class="field"><label for="onboardingRequestedSlug">Identificador público</label><input id="onboardingRequestedSlug" name="requestedSlug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="nome-da-instituicao" maxlength="80" required></div>
+            <div class="field"><label for="onboardingLegalName">Nome legal</label><input id="onboardingLegalName" name="legalName" maxlength="200"></div>
+            <div class="field"><label for="onboardingCountryCode">País</label><input id="onboardingCountryCode" name="countryCode" maxlength="3" placeholder="MZ"></div>
+            <div class="field"><label for="onboardingContactName">Responsável</label><input id="onboardingContactName" name="contactName" maxlength="160" required></div>
+            <div class="field"><label for="onboardingContactEmail">Email institucional</label><input id="onboardingContactEmail" name="contactEmail" type="email" maxlength="320" required></div>
+            <div class="field"><label for="onboardingContactPhone">Telefone</label><input id="onboardingContactPhone" name="contactPhone" maxlength="40"></div>
+            <div class="field"><label for="onboardingWebsiteUrl">Website</label><input id="onboardingWebsiteUrl" name="websiteUrl" type="url" maxlength="500" placeholder="https://"></div>
+            <div class="field field-wide"><label for="onboardingApplicantNotes">Contexto e necessidades</label><textarea id="onboardingApplicantNotes" name="applicantNotes" maxlength="2000"></textarea></div>
             <div class="form-actions"><button class="primary-button" type="submit">Submeter candidatura</button><span id="onboardingResult" class="form-success" role="status"></span></div>
           </form>
         </div>
@@ -153,12 +164,17 @@ function renderDashboard(data) {
       <aside class="platform-sidebar">
         <div class="brand"><span class="brand-mark">CP</span><div><strong>CoursePlatform</strong><small>Administração global</small></div></div>
         <p class="nav-label">Plataforma</p>
-        <nav class="platform-nav" aria-label="Administração global"><a href="#overview" aria-current="page" data-icon="O"><span>Visão geral</span></a><a href="#organizations" data-icon="I"><span>Instituições</span></a><a href="#onboarding" data-icon="A"><span>Onboarding</span></a><a href="#editorial-audit" data-icon="P"><span>Publicação</span></a></nav>
+        <nav class="platform-nav" aria-label="Administração global">
+          <a href="#overview" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Visão geral</span></a>
+          <a href="#organizations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18M6 12H4a2 2 0 0 0-2 2v8h20v-8a2 2 0 0 0-2-2h-2M10 6h4M10 10h4M10 14h4M10 18h4"/></svg><span>Instituições</span></a>
+          <a href="#onboarding"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="2"/><path d="M9 4.5h6M8 11h8M8 15h8M8 19h5"/></svg><span>Onboarding</span></a>
+          <a href="#editorial-audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M15 3v5h5M8 13h8M8 17h6"/></svg><span>Publicação</span></a>
+        </nav>
         <div class="sidebar-account"><strong>${escapeHtml(operator.fullName)}</strong><small>${escapeHtml(operator.role)}</small><button class="quiet-button" id="platformLogout" type="button">Terminar sessão</button></div>
       </aside>
       <header class="platform-header"><strong>Administração global</strong><span class="environment-badge">${data.provisioningEnabled ? 'Ativação manual e auditada' : 'Atualização da base de dados pendente'}</span></header>
       <main class="platform-main"><div class="content-width">
-        <header class="page-heading"><div><p class="eyebrow">Operações SaaS</p><h1>Organizações e onboarding</h1><p>Supervisão global sem acesso implícito aos dados académicos dos tenants.</p></div><button class="secondary-button" id="refreshPlatform" type="button">Atualizar</button></header>
+        <header class="page-heading" id="overview"><div><p class="eyebrow">Operações SaaS</p><h1>Organizações e onboarding</h1><p>Supervisão global sem acesso implícito aos dados académicos dos tenants.</p></div><button class="secondary-button" id="refreshPlatform" type="button">Atualizar</button></header>
         <section class="metric-grid" aria-label="Resumo global">
           <div class="metric"><span>Instituições</span><strong>${data.summary.organizations}</strong><small>Total registado</small></div>
           <div class="metric"><span>Ativas</span><strong>${data.summary.activeOrganizations}</strong><small>Estado operacional</small></div>
@@ -171,6 +187,7 @@ function renderDashboard(data) {
       </div></main>
     </div>`;
   document.querySelector('#platformLogout').addEventListener('click', logout);
+  syncPlatformNav();
   document.querySelector('#refreshPlatform').addEventListener('click', loadDashboard);
   document.querySelectorAll('[data-open-review]').forEach(button => button.addEventListener('click', () => {
     openOnboardingReview(button.dataset.openReview);
