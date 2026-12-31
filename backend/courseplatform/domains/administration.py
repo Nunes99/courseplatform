@@ -5,9 +5,15 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from ..contracts import ApiError
+from ..organization_scope import (
+    LEGACY_ORGANIZATION_ID,
+    external_access_sql,
+    membership_status,
+    require_exclusive_identity,
+)
 from ..reviewer_scopes import (
     admin_from_context,
     normalize_scope_payload,
@@ -35,8 +41,6 @@ ACTION_BINDINGS = (
     ("adminResetStudentAccessCode", "admin_reset_student_access_code"),
     ("adminRestoreCredentials", "admin_restore_credentials"),
 )
-
-LEGACY_ORGANIZATION_ID = "ORG-LMTWEBNAIRS"
 
 
 @dataclass(frozen=True)
@@ -309,9 +313,14 @@ def upload_raster_asset_to_storage_action(file_bytes: bytes, mime_type: str, obj
     service_headers = storage_service_headers(settings)
     if not settings.supabase_url or not service_headers:
         return False, ""
+    # O caminho inclui o ID do curso, que pode ser escolhido por quem cria o curso.
+    # O pedido usa a chave de serviço, por isso nunca pode sair da pasta prevista.
+    if any(segment in {"", ".", ".."} for segment in object_path.replace("\\", "/").split("/")):
+        return False, "Caminho de armazenamento inválido."
     try:
         request = urllib.request.Request(
-            f"{settings.supabase_url}/storage/v1/object/{settings.supabase_storage_bucket}/{object_path}",
+            f"{settings.supabase_url}/storage/v1/object/"
+            f"{quote(settings.supabase_storage_bucket, safe='')}/{quote(object_path, safe='/')}",
             data=file_bytes,
             method="POST",
             headers={
@@ -831,8 +840,8 @@ def admin_save_staff_action(payload: dict[str, Any], *, runtime: AdministrationR
             """
             insert into courseplatform.admins
               (admin_id, student_id, full_name, email, password_hash, password_changed_at, password_reset_required,
-               role, status, created_at, updated_at)
-            values (%s, %s, %s, %s, null, null, false, %s, %s, now(), now())
+               role, status, default_membership_exempt, created_at, updated_at)
+            values (%s, %s, %s, %s, null, null, false, %s, %s, %s, now(), now())
             on conflict (admin_id) do update
             set student_id = excluded.student_id,
                 full_name = excluded.full_name, email = excluded.email,
@@ -846,6 +855,7 @@ def admin_save_staff_action(payload: dict[str, Any], *, runtime: AdministrationR
                 effective_email,
                 role,
                 status,
+                organization_id != LEGACY_ORGANIZATION_ID,
             ),
         ).fetchone()
         conn.execute(
@@ -865,7 +875,7 @@ def admin_save_staff_action(payload: dict[str, Any], *, runtime: AdministrationR
             where admin_id is not null
             do update set status = excluded.status, updated_at = now()
             """,
-            (generate_id("MEM"), organization_id, admin_id, role, status),
+            (generate_id("MEM"), organization_id, admin_id, role, membership_status(status)),
         )
         if role == "REVIEWER":
             if not scopes_supplied and not existing:
@@ -1002,11 +1012,11 @@ def admin_set_staff_status_action(payload: dict[str, Any], *, runtime: Administr
             set status = %s, updated_at = now()
             where organization_id = %s and admin_id = %s
               and membership_role in ('OWNER', 'ADMIN', 'REVIEWER')
-            returning membership_role, status
+            returning membership_role
             """,
-            (target_status, organization_id, payload["targetAdminId"]),
+            (membership_status(target_status), organization_id, payload["targetAdminId"]),
         ).fetchone()
-        row = {**target, "role": membership["membership_role"], "status": membership["status"]}
+        row = {**target, "role": membership["membership_role"], "status": target_status}
         if target_status != "ACTIVE":
             conn.execute(
                 "update courseplatform.sessions set active = false, revoked_at = now() where organization_id = %s and subject_id = %s",
@@ -1035,6 +1045,7 @@ def admin_create_student_action(payload: dict[str, Any], *, runtime: Administrat
     require_fields(payload, ["fullName", "email"])
     access_code = generate_access_code(12)
     student_id = generate_id("STU")
+    email = normalize_email(payload.get("email"))
     with connection() as conn:
         public_id = public_student_id()
         while conn.execute("select 1 from courseplatform.students where public_student_id = %s", (public_id,)).fetchone():
@@ -1044,26 +1055,37 @@ def admin_create_student_action(payload: dict[str, Any], *, runtime: Administrat
             insert into courseplatform.students
               (student_id, public_student_id, full_name, email, access_code, password_hash,
                password_changed_at, password_reset_required, status,
-               country, organization, created_at, updated_at)
+               country, organization, default_membership_exempt, created_at, updated_at)
             values (%s, %s, %s, %s, null, crypt(%s, gen_salt('bf', 12)),
-                    now(), true, 'ACTIVE', %s, %s, now(), now())
+                    now(), true, 'ACTIVE', %s, %s, %s, now(), now())
+            on conflict (email) do nothing
             returning *
             """,
             (
                 student_id,
                 public_id,
                 str_value(payload.get("fullName")),
-                normalize_email(payload.get("email")),
+                email,
                 access_code,
                 str_value(payload.get("country")),
                 str_value(payload.get("organization")),
+                organization_id != LEGACY_ORGANIZATION_ID,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError(
+                "EMAIL_ALREADY_IN_USE",
+                "Este endereço de email já está associado a outra conta.",
+            )
+        # Na instituição inicial o gatilho legado já criou esta membership.
         conn.execute(
             """
             insert into courseplatform.organization_memberships
               (membership_id, organization_id, student_id, membership_role, status, created_at, updated_at)
             values (%s, %s, %s, 'STUDENT', 'ACTIVE', now(), now())
+            on conflict (organization_id, student_id, membership_role)
+              where student_id is not null
+            do nothing
             """,
             (generate_id("MEM"), organization_id, student_id),
         )
@@ -1144,6 +1166,7 @@ def admin_change_student_email_action(payload: dict[str, Any], *, runtime: Admin
             student = require_organization_student_action(
                 conn, organization_id, str_value(payload.get("studentId"))
             )
+            require_exclusive_identity(conn, organization_id, student["student_id"])
             row = secure_student_email_update(
                 conn,
                 student,
@@ -1192,17 +1215,13 @@ def admin_set_student_status_action(payload: dict[str, Any], *, runtime: Adminis
             payload["studentId"],
             active_only=False,
         )
-        membership_status = {
-            "ACTIVE": "ACTIVE",
-            "DELETED": "REVOKED",
-        }.get(target_status, "SUSPENDED")
         conn.execute(
             """
             update courseplatform.organization_memberships
             set status = %s, updated_at = now()
             where organization_id = %s and student_id = %s and membership_role = 'STUDENT'
             """,
-            (membership_status, organization_id, payload["studentId"]),
+            (membership_status(target_status), organization_id, payload["studentId"]),
         )
         row = {**student, "status": target_status}
         if target_status != "ACTIVE":
@@ -1243,6 +1262,7 @@ def admin_reset_student_access_code_action(payload: dict[str, Any], *, runtime: 
     access_code = generate_access_code(12)
     with connection() as conn:
         require_organization_student_action(conn, organization_id, payload["studentId"])
+        require_exclusive_identity(conn, organization_id, payload["studentId"])
         row = conn.execute(
             """
             update courseplatform.students
@@ -1329,7 +1349,7 @@ def admin_restore_credentials_action(payload: dict[str, Any], *, runtime: Admini
     with connection() as conn:
         if target_type in {"STUDENTS", "ALL"}:
             students = conn.execute(
-                """
+                f"""
                 select student.student_id, student.public_student_id, student.full_name, student.email,
                        membership.status, student.password_hash
                 from courseplatform.students student
@@ -1340,10 +1360,11 @@ def admin_restore_credentials_action(payload: dict[str, Any], *, runtime: Admini
                 where (%s or membership.status = 'ACTIVE')
                   and (%s = 0 or student.student_id = any(%s::text[]))
                   and (%s = false or student.password_hash is null)
+                  and not {external_access_sql("student.student_id")}
                 order by student.full_name
                 limit 1000
                 """,
-                (organization_id, include_inactive, len(student_ids), student_ids, only_missing_password),
+                (organization_id, include_inactive, len(student_ids), student_ids, only_missing_password, organization_id),
             ).fetchall()
             for student in students:
                 temporary_password = generate_access_code(12)
@@ -1380,7 +1401,7 @@ def admin_restore_credentials_action(payload: dict[str, Any], *, runtime: Admini
 
         if target_type in {"ADMINS", "ALL"}:
             admins = conn.execute(
-                """
+                f"""
                 select a.admin_id, a.student_id, a.full_name,
                        coalesce(s.email, a.email) as email,
                        membership.membership_role as role, membership.status, a.password_hash,
@@ -1396,10 +1417,11 @@ def admin_restore_credentials_action(payload: dict[str, Any], *, runtime: Admini
                   and (%s = 0 or a.admin_id = any(%s::text[]))
                   and (%s = false or case when a.student_id is not null
                     then s.password_hash is null else a.password_hash is null end)
+                  and not {external_access_sql("a.student_id", "a.admin_id")}
                 order by case a.role when 'OWNER' then 1 when 'ADMIN' then 2 else 3 end, a.full_name
                 limit 200
                 """,
-                (organization_id, include_inactive, len(admin_ids), admin_ids, only_missing_password),
+                (organization_id, include_inactive, len(admin_ids), admin_ids, only_missing_password, organization_id),
             ).fetchall()
             for staff in admins:
                 if staff.get("student_id"):
@@ -1570,7 +1592,7 @@ def admin_student_details_action(payload: dict[str, Any], *, runtime: Administra
             join courseplatform.courses c on c.course_id = cert.course_id
             join courseplatform.students s on s.student_id = cert.student_id
             left join courseplatform.enrollments e on e.enrollment_id = cert.enrollment_id
-            where cert.student_id = %s and cert.organization_id = %s and ({certificate_scope_sql})
+            where cert.student_id = %s and c.organization_id = %s and ({certificate_scope_sql})
             order by cert.issue_date desc nulls last
             """,
             (student_id, organization_id, *certificate_scope_params),

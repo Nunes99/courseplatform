@@ -35,7 +35,7 @@ class _DraftConnection:
 
     def execute(self, query, params=()):
         normalized = " ".join(query.lower().split())
-        if normalized.startswith("select * from courseplatform.course_versions"):
+        if normalized.startswith("select version.* from courseplatform.course_versions"):
             return _Result(self.version)
         if normalized.startswith("update courseplatform.course_versions"):
             self.updated_snapshot = json.loads(params[4])
@@ -350,7 +350,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             audit=lambda *args: None,
             connection=connect,
             float_value=lambda value, fallback=0: float(value if value not in (None, "") else fallback),
@@ -381,7 +381,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             as_bool=bool,
             audit=lambda *args: audits.append(args),
             connection=connect,
@@ -412,7 +412,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
 
     def test_institutional_approval_requires_explicit_confirmation(self):
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             as_bool=bool,
             require_fields=lambda payload, fields: None,
         )
@@ -448,7 +448,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             as_bool=bool,
             audit=lambda *args: audits.append(args),
             connection=connect,
@@ -490,7 +490,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             audit=lambda *args: audits.append(args),
             connection=connect,
             course_structure_snapshot_with_conn=lambda conn, course_id: valid_snapshot(),
@@ -518,7 +518,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             audit=lambda *args: None,
             connection=connect,
             course_structure_snapshot_with_conn=lambda conn, course_id: valid_snapshot(),
@@ -547,7 +547,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             audit=lambda *args: audits.append(args),
             connection=connect,
             float_value=lambda value, fallback=0: float(value if value not in (None, "") else fallback),
@@ -581,7 +581,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             audit=lambda *args: None,
             connection=connect,
             float_value=lambda value, fallback=0: float(value if value not in (None, "") else fallback),
@@ -611,7 +611,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             connection=connect,
             require_fields=lambda payload, fields: None,
         )
@@ -638,7 +638,7 @@ class CoursePublicationValidationTests(unittest.TestCase):
             yield connection
 
         runtime = SimpleNamespace(
-            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN"}),
+            admin_context=lambda payload, roles: ({}, {"admin_id": "ADMIN-1", "role": "ADMIN", "active_organization_id": "ORG-A"}),
             connection=connect,
             iso=lambda value: value.isoformat(),
             require_fields=lambda payload, fields: None,

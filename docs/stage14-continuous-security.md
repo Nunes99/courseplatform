@@ -15,6 +15,12 @@ Os workflows de seguranca nao recebem chaves Supabase, credenciais Postgres,
 segredos SMTP nem o segredo do executor. Resultados nunca devem copiar valores
 detetados; mostram apenas que existe um candidato a rever localmente.
 
+Cada ocorrencia da baseline Bandit e identificada pelo ficheiro, pela funcao e
+por um hash da instrucao assinalada, nao pelo numero da linha. Mover codigo nao
+reabre a revisao; alterar a instrucao, muda-la de funcao ou copia-la obriga a
+rever. O campo `reason` explica porque a ocorrencia foi aceite. A revisao de 31
+de dezembro de 2026 cobriu as 29 ocorrencias que estavam fora da baseline.
+
 ## Politica de dependencias
 
 1. Dependabot abre PRs pequenos e separados por ecossistema.

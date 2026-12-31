@@ -171,7 +171,7 @@ class WhatsAppBackendTests(unittest.TestCase):
             }
         }
         with (
-            patch.object(actions, "admin_context", return_value=("session", {"admin_id": "ADM-1"})),
+            patch.object(actions, "admin_context", return_value=({"organization_id": "ORG-LMTWEBNAIRS"}, {"admin_id": "ADM-1"})),
             patch.object(actions, "prepare_notification_feature_schema"),
             patch.object(actions, "get_settings", return_value=settings),
         ):
@@ -189,7 +189,7 @@ class WhatsAppBackendTests(unittest.TestCase):
             }
         }
         with (
-            patch.object(actions, "admin_context", return_value=("session", {"admin_id": "ADM-1"})),
+            patch.object(actions, "admin_context", return_value=({"organization_id": "ORG-LMTWEBNAIRS"}, {"admin_id": "ADM-1"})),
             patch.object(actions, "prepare_notification_feature_schema"),
             patch.object(actions, "get_settings", return_value=settings),
         ):

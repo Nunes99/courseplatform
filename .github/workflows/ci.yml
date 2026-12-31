@@ -12,6 +12,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Base descartável do próprio job; as credenciais só existem neste contentor.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: courseplatform_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d courseplatform_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -35,4 +49,6 @@ jobs:
       - name: Verify synchronized frontend copies
         run: pnpm run check:frontend
       - name: Run test suite
+        env:
+          COURSEPLATFORM_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/courseplatform_test
         run: python -m unittest discover -s tests -v
