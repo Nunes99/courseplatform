@@ -1941,16 +1941,16 @@ def public_institution_catalog(payload: dict[str, Any]):
     return catalog_domain.public_institution_catalog_action(payload, runtime=_catalog_runtime())
 
 
-def read_media_config(course_id: str):
-    return catalog_domain.read_media_config_action(course_id, runtime=_catalog_runtime())
+def read_media_config(course_id: str, organization_id: str = ""):
+    return catalog_domain.read_media_config_action(course_id, organization_id, runtime=_catalog_runtime())
 
 
-def read_media_config_with_conn(conn, course_id: str):
-    return catalog_domain.read_media_config_with_conn_action(conn, course_id, runtime=_catalog_runtime())
+def read_media_config_with_conn(conn, course_id: str, organization_id: str = ""):
+    return catalog_domain.read_media_config_with_conn_action(conn, course_id, organization_id, runtime=_catalog_runtime())
 
 
-def persist_media_config(conn, media: dict[str, Any]):
-    return catalog_domain.persist_media_config_action(conn, media, runtime=_catalog_runtime())
+def persist_media_config(conn, media: dict[str, Any], organization_id: str):
+    return catalog_domain.persist_media_config_action(conn, media, organization_id, runtime=_catalog_runtime())
 
 
 def decode_raster_data_url(data_url: Any, mime_type: Any, max_bytes: int) -> tuple[str, str, bytes]:

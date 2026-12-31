@@ -204,7 +204,7 @@ class MultiTenantAdministrationTests(unittest.TestCase):
     def test_administration_queries_include_active_tenant(self):
         source = inspect.getsource(administration)
         self.assertIn("organization_memberships", source)
-        self.assertIn("cert.organization_id = %s", source)
+        self.assertIn("cert.student_id = %s and c.organization_id = %s", source)
         self.assertIn("ses.organization_id = %s", source)
 
     def test_inactive_tenant_student_can_be_loaded_for_reactivation(self):

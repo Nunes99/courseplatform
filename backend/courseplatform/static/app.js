@@ -4570,8 +4570,7 @@ function applyBrandLogo() {
 }
 
 function brandLogoUrl() {
-  const rawUrl = state.media.logoUrl || localStorage.getItem('lssLogoUrl') || '';
-  return imageDisplayUrl(rawUrl);
+  return imageDisplayUrl(state.media.logoUrl || '');
 }
 
 async function loadPublicMediaConfig() {
@@ -4597,16 +4596,21 @@ function setMediaConfig(mediaConfig = {}) {
   state.media.videos = Array.isArray(mediaConfig.videos) ? mediaConfig.videos : [];
 }
 
+// Um navegador pode servir várias instituições: a cópia local nunca é partilhada.
+function mediaCacheKey(name) {
+  return `${name}:${localStorage.getItem('courseOrganizationId') || 'public'}`;
+}
+
 function localMediaConfig() {
   return {
-    logoUrl: localStorage.getItem('lssLogoUrl') || '',
+    logoUrl: localStorage.getItem(mediaCacheKey('lssLogoUrl')) || '',
     videos: localVideoGallery()
   };
 }
 
 function localVideoGallery() {
   try {
-    const parsed = JSON.parse(localStorage.getItem('lssVideoGallery') || '[]');
+    const parsed = JSON.parse(localStorage.getItem(mediaCacheKey('lssVideoGallery')) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];

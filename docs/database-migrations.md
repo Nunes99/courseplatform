@@ -53,6 +53,15 @@ emite um certificado numa transação e não altera o esquema.
 20. `20261003120000_schedule_operational_worker.sql`: agenda o executor operacional sem alterar o contrato estrutural da API.
 21. `20261004063506_add_multi_tenant_foundation.sql`: cria organizações e memberships, associa o contexto institucional aos cursos, sessões e âmbitos de revisão e preserva todos os IDs históricos na organização inicial.
 
+A migração `20261231040000_add_offering_enrollment_policy.sql` (M7, passo 1) é
+aditiva e repetível. Acrescenta às edições/turmas a política de inscrição, a
+visibilidade pública, o prazo, o endereço externo e o preço, e às matrículas a
+sua origem. Usa o componente próprio `enrollment` em `schema_versions`; a versão
+`application` não muda e o código atual continua compatível. As turmas
+existentes ficam sem política e não visíveis. Rollback operacional: manter as
+colunas e voltar à versão anterior da aplicação. Ainda não foi aplicada em
+produção.
+
 A migração `20260926120000` foi aplicada ao projeto Supabase principal em 27 de
 setembro de 2026 e registada no histórico remoto. A validação posterior confirmou
 o marcador da aplicação, a tabela e colunas novas e os privilégios mínimos da
@@ -199,6 +208,11 @@ aplica uma base vazia, simula a atualização do esquema anterior, valida a falh
 segura da role e repete as migrações idempotentes, preservando dados relacionados.
 Também valida múltiplas edições do mesmo curso, imutabilidade de versões
 publicadas e vínculos históricos dos certificados. Não valida o serviço Supabase real.
+
+Com a mesma variável, `tests.test_institution_isolation_postgres` cria duas
+instituições e confirma, com sessões administrativas reais, que nenhuma lê ou
+altera dados da outra. O workflow `CI` executa ambos numa base PostgreSQL
+descartável do próprio job.
 
 ## Base existente
 
