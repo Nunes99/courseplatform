@@ -29,7 +29,14 @@ def _public_connection(address, timeout=None, source_address=None):
     resolved = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     if not resolved or not all(_is_public(item[4][0]) for item in resolved):
         raise OSError("Endereço não público.")
-    return socket.create_connection((resolved[0][4][0], port), timeout, source_address)
+    last_error = None
+    for item in resolved:
+        try:
+            return socket.create_connection((item[4][0], port), timeout, source_address)
+        except OSError as error:
+            # O primeiro endereço pode ser IPv6 num servidor que só tem IPv4.
+            last_error = error
+    raise last_error
 
 
 class _HTTPConnection(http.client.HTTPConnection):

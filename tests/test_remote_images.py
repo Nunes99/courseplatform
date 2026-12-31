@@ -69,6 +69,12 @@ class RemoteImageTests(unittest.TestCase):
         self._public_dns()
         self.assertEqual((1, 1), certificate_pdf.image_reader("http://publico.test/logo.png").getSize())
 
+    def test_next_address_is_tried_when_the_first_is_unreachable(self):
+        addresses = [(0, 0, 0, "", ("2606:4700::1111", 80)), (0, 0, 0, "", ("8.8.8.8", 80))]
+        with patch.object(remote_images.socket, "getaddrinfo", return_value=addresses), \
+             patch.object(remote_images.socket, "create_connection", side_effect=[OSError("sem IPv6"), "ligação"]):
+            self.assertEqual("ligação", remote_images._public_connection(("publico.test", 80), 5))
+
     def test_redirect_to_an_internal_address_or_other_scheme_is_refused(self):
         self._public_dns()
         for target in ("http://127.0.0.1/segredo", "ftp://127.0.0.1/segredo"):
