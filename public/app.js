@@ -32,7 +32,6 @@ const mobileLogoutButton = document.querySelector('#mobileLogoutButton');
 const mobileNotificationButton = document.querySelector('#mobileNotificationButton');
 const mobileChatButton = document.querySelector('#mobileChatButton');
 const platformName = config.appName || 'LMTWEBNAIRS Summer School 2026';
-const platformYear = 'Summer School 2026';
 installAccessibility();
 const lucideIconsBase = 'https://api.iconify.design/lucide';
 const lucideIconAliases = Object.freeze({
@@ -67,7 +66,8 @@ const lucideIconAliases = Object.freeze({
   'video-playlist': 'video'
 });
 const blueIcon = '00365b';
-const goldIcon = 'c9a55b';
+const accentIcon = '1473c8';
+const sidebarIcon = '82c8ff';
 
 function deadlineTimestamp(value) {
   if (!value) return Number.NaN;
@@ -88,6 +88,7 @@ function firstFutureDate(...values) {
 let api;
 const state = {
   dashboard: null,
+  organizationName: '',
   myCourses: [],
   selectedCourseId: localStorage.getItem('courseSelectedCourseId') || config.courseId || '',
   selectedEnrollmentId: localStorage.getItem('courseSelectedEnrollmentId') || '',
@@ -117,6 +118,7 @@ const state = {
   telegramLinkUrl: '',
   timerId: null,
   pollId: null,
+  lessonQuery: '',
   notificationPollId: null,
   presencePollId: null
 };
@@ -125,6 +127,7 @@ function resetStudentAccountState({ clearSelection = false } = {}) {
   clearTimers();
   api?.clearCache?.();
   state.dashboard = null;
+  state.organizationName = '';
   state.myCourses = [];
   state.lesson = null;
   state.attempt = null;
@@ -140,6 +143,14 @@ function resetStudentAccountState({ clearSelection = false } = {}) {
     localStorage.removeItem('courseSelectedCourseId');
     localStorage.removeItem('courseSelectedEnrollmentId');
   }
+}
+
+// Uma resposta lenta não pode substituir a página que a pessoa abriu entretanto.
+let currentView = 0;
+function beginView() {
+  currentView += 1;
+  const view = currentView;
+  return () => view === currentView;
 }
 
 let deferredInstallPrompt = null;
@@ -200,6 +211,18 @@ async function initialize() {
     const label = toggle.querySelector('span');
     if (label) label.textContent = collapsed ? 'Expandir menu' : 'Recolher menu';
   });
+  root.addEventListener('submit', (event) => {
+    if (!event.target.matches('[data-lesson-search]')) return;
+    event.preventDefault();
+    state.lessonQuery = new FormData(event.target).get('q').trim();
+    if (location.hash === '#/lessons') route();
+    else location.hash = '#/lessons';
+  });
+  window.addEventListener('beforeunload', (event) => {
+    if (!unsavedAnswers.size) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
   logoutButton.addEventListener('click', logout);
   mobileLogoutButton?.addEventListener('click', logout);
   window.addEventListener('hashchange', route);
@@ -229,7 +252,8 @@ async function initialize() {
   }
 
   try {
-    await api.currentStudentSession();
+    const session = await api.currentStudentSession();
+    state.organizationName = session.organization?.displayName || '';
   } catch (error) {
     if (
       error instanceof ApiError
@@ -524,13 +548,13 @@ function showInstallAppDialog() {
         ${steps.map(([icon, title, description], index) => `
           <li>
             <span class="install-app-step-number">${index + 1}</span>
-            <span class="install-app-step-icon" aria-hidden="true"><img src="${iconUrl(icon, goldIcon)}" alt=""></span>
+            <span class="install-app-step-icon" aria-hidden="true"><img src="${iconUrl(icon, accentIcon)}" alt=""></span>
             <span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(description)}</small></span>
           </li>
         `).join('')}
       </ol>
       <div class="install-app-dialog-note">
-        <img src="${iconUrl(hasNativePrompt ? 'shield-check' : 'info', goldIcon)}" alt="">
+        <img src="${iconUrl(hasNativePrompt ? 'shield-check' : 'info', accentIcon)}" alt="">
         <span>${hasNativePrompt
           ? 'A instalação só começa depois da sua confirmação e utiliza a janela oficial do navegador.'
           : iosDevice
@@ -622,7 +646,7 @@ function showPushActivationDialog({ afterInstall = false } = {}) {
     <section class="dialog-card push-activation-dialog" role="dialog" aria-modal="true" aria-labelledby="pushActivationDialogTitle" aria-describedby="pushActivationDialogDescription">
       <button class="dialog-close push-activation-dialog-close" type="button" aria-label="Fechar recomendação">Fechar</button>
       <header class="push-activation-dialog-header">
-        <span class="push-activation-dialog-icon" aria-hidden="true"><img src="${iconUrl(permissionBlocked ? 'bell-off' : 'bell-ring', goldIcon)}" alt=""></span>
+        <span class="push-activation-dialog-icon" aria-hidden="true"><img src="${iconUrl(permissionBlocked ? 'bell-off' : 'bell-ring', accentIcon)}" alt=""></span>
         <div>
           <p class="eyebrow">${afterInstall ? 'Aplicação instalada' : 'Não perca atualizações'}</p>
           <h2 id="pushActivationDialogTitle">${permissionBlocked ? 'Desbloqueie as notificações' : 'Ative notificações neste dispositivo'}</h2>
@@ -637,7 +661,7 @@ function showPushActivationDialog({ afterInstall = false } = {}) {
         <span><img src="${iconUrl('clipboard-check', blueIcon)}" alt=""><strong>Avaliações</strong><small>Estados, resultados e comentários.</small></span>
       </div>
       <div class="push-activation-privacy">
-        <img src="${iconUrl('shield-check', goldIcon)}" alt="">
+        <img src="${iconUrl('shield-check', accentIcon)}" alt="">
         <span>${permissionBlocked
           ? 'Abra as definições do navegador ou da aplicação, localize as permissões deste site e selecione “Permitir notificações”. Depois, volte ao perfil.'
           : 'A autorização é válida apenas para este dispositivo. Pode desativá-la a qualquer momento no perfil ou nas definições do navegador.'}</span>
@@ -719,7 +743,7 @@ function maybeShowPushRecommendation(force = false) {
   panel.setAttribute('aria-label', 'Recomendação de notificações');
   panel.innerHTML = `
     <button class="push-recommendation-close" type="button" aria-label="Fechar recomendação">×</button>
-    <div class="push-recommendation-icon"><img src="${iconUrl('bell-ring', goldIcon)}" alt=""></div>
+    <div class="push-recommendation-icon"><img src="${iconUrl('bell-ring', accentIcon)}" alt=""></div>
     <div class="push-recommendation-copy">
       <strong>${installed ? 'Ative as notificações' : 'Guarde a aplicação no ecrã principal'}</strong>
       <p>${installed
@@ -742,7 +766,21 @@ function maybeShowPushRecommendation(force = false) {
   });
 }
 
+async function saveAnswersBeforeLeaving() {
+  if (!unsavedAnswers.size) return true;
+  await Promise.all([...root.querySelectorAll('[data-answer-text]')].map(saveTextAnswer));
+  return !unsavedAnswers.size
+    || window.confirm('Há respostas que não foram guardadas. Sair desta aula e perdê-las?');
+}
+
+let currentHash = location.hash;
+
 async function route() {
+  if (!await saveAnswersBeforeLeaving()) {
+    history.replaceState(null, '', currentHash || '#/');
+    return;
+  }
+  currentHash = location.hash;
   closeMobileMenu();
   const { name: routeName, value: routeValue } = parseStudentRoute(location.hash);
 
@@ -768,6 +806,8 @@ async function route() {
   setMobileHeaderActionsVisible(true);
 
   if (routeName !== 'chat') refreshChatUnread();
+  if (!['lessons', 'lesson'].includes(routeName)) state.lessonQuery = '';
+  const viewBeforeRoute = currentView;
 
   try {
     if (routeName === 'lesson' && routeValue) {
@@ -811,11 +851,14 @@ async function route() {
     showCatalogReturnLink();
     focusPageHeading(root);
   } catch (error) {
+    // Só a vista aberta por esta navegação pode mostrar o seu erro.
+    if (currentView > viewBeforeRoute + 1) return;
     if (!handleError(error)) renderStudentRouteError();
   }
 }
 
 function renderLogin() {
+  beginView();
   clearTimers();
   state.notifications = { items: [], unreadCount: 0, total: 0 };
   state.chat.unreadCount = 0;
@@ -834,7 +877,7 @@ function renderLogin() {
     <section class="auth-shell">
       <div class="auth-card auth-card-modern">
         <div class="auth-card-accent">
-          <img src="${iconUrl('graduation-cap', goldIcon)}" alt="">
+          <img src="${iconUrl('graduation-cap', accentIcon)}" alt="">
           <span>Portal académico</span>
         </div>
 
@@ -1019,6 +1062,10 @@ function initializeMobileMenu() {
     mobileMenu.hidden = !willOpen;
     document.body.classList.toggle('student-menu-open', willOpen);
     mobileMenuButton.setAttribute('aria-expanded', String(willOpen));
+    mobileMenu.querySelectorAll('[data-mobile-route]').forEach((item) => {
+      if (item.dataset.mobileRoute === (location.hash || '#/')) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    });
   });
 
   mobileMenu.addEventListener('click', (event) => {
@@ -1045,6 +1092,12 @@ function initializeMobileMenu() {
     }
 
     closeMobileMenu();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || mobileMenu.hidden) return;
+    closeMobileMenu();
+    mobileMenuButton.focus();
   });
 
   compactNavigation.addEventListener('change', (event) => {
@@ -1078,6 +1131,7 @@ async function login(event) {
       result = await api.login(data.get('email'), data.get('accessCode'), organizationId);
     }
     resetStudentAccountState({ clearSelection: true });
+    state.organizationName = result.organization?.displayName || '';
     startPresenceHeartbeat();
     setMobileHeaderActionsVisible(true);
     location.hash = '#/';
@@ -1352,6 +1406,10 @@ async function logout() {
   renderLogin();
 }
 
+function activeOrganizationName() {
+  return state.organizationName || config.organizationName || 'LMTWEB';
+}
+
 function studentAppShell(activeView, content, page = {}) {
   const student = state.dashboard?.student || {};
   const course = state.dashboard?.course || {};
@@ -1371,7 +1429,7 @@ function studentAppShell(activeView, content, page = {}) {
     { id: 'profile', label: 'Perfil', href: '#/profile', icon: 'user-male-circle' }
   ];
   const title = page.title || 'Painel do estudante';
-  const topbarTitle = page.topbarTitle || 'Área do estudante';
+  const topbarTitle = page.topbarTitle || (activeView === 'overview' ? 'Área do estudante' : page.eyebrow) || 'Área do estudante';
   const eyebrow = page.eyebrow || 'Área do estudante';
   const description = page.description || currentCourse?.title || 'Acompanhe cursos, atividades, progresso e certificados.';
   const sidebarCollapsed = document.body.classList.contains('sidebar-collapsed');
@@ -1381,7 +1439,7 @@ function studentAppShell(activeView, content, page = {}) {
         <div class="student-sidebar-heading">
           ${brandSymbolTemplate('student-sidebar-symbol')}
           <div>
-            <strong>LMTWEBNAIRS</strong>
+            <strong>${escapeHtml(activeOrganizationName())}</strong>
             <small>Área do estudante</small>
           </div>
         </div>
@@ -1392,7 +1450,7 @@ function studentAppShell(activeView, content, page = {}) {
               aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.label)}"
               ${item.id === activeView ? 'aria-current="page"' : ''}
               ${item.id === 'support' && config.institutionalUrl ? 'target="_blank" rel="noopener"' : ''}>
-              <img src="${iconUrl(item.icon, goldIcon)}" alt="">
+              <img src="${iconUrl(item.icon, sidebarIcon)}" alt="">
               <span>${escapeHtml(item.label)}</span>
               ${item.id === 'chat' ? `<b class="nav-unread-badge" data-chat-nav-badge ${state.chat.unreadCount ? '' : 'hidden'}>${Math.min(state.chat.unreadCount, 99)}</b>` : ''}
             </a>
@@ -1402,7 +1460,7 @@ function studentAppShell(activeView, content, page = {}) {
           aria-label="${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu lateral"
           aria-expanded="${String(!sidebarCollapsed)}"
           title="${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu lateral">
-          <img src="${iconUrl('panel-left-close', goldIcon)}" alt="">
+          <img src="${iconUrl('panel-left-close', sidebarIcon)}" alt="">
           <span>${sidebarCollapsed ? 'Expandir' : 'Recolher'} menu</span>
         </button>
         <a class="student-sidebar-profile" href="#/profile">
@@ -1416,14 +1474,15 @@ function studentAppShell(activeView, content, page = {}) {
       <section class="student-main-frame">
         <div class="student-topbar">
           <div>
-            <p class="breadcrumb-line">${escapeHtml(config.organizationName || 'Summer School')} / ${escapeHtml(eyebrow)}</p>
+            <p class="breadcrumb-line">${escapeHtml(activeOrganizationName())} / ${escapeHtml(eyebrow)}</p>
             <h1>${escapeHtml(topbarTitle)}</h1>
           </div>
           <div class="student-topbar-actions">
-            <label class="global-search">
-              <span class="sr-only">Pesquisar</span>
-              <input type="search" placeholder="Pesquisar cursos, aulas ou certificados">
-            </label>
+            <form class="global-search" role="search" data-lesson-search>
+              <label class="sr-only" for="studentLessonSearch">Pesquisar aulas do curso</label>
+              <input id="studentLessonSearch" name="q" type="search" maxlength="100"
+                placeholder="Pesquisar aulas do curso" value="${escapeHtml(activeView === 'lessons' ? state.lessonQuery : '')}">
+            </form>
             <a class="icon-button" href="#/certifications" aria-label="Certificados">
               <img src="${iconUrl('diploma', blueIcon)}" alt="">
             </a>
@@ -1441,7 +1500,6 @@ function studentAppShell(activeView, content, page = {}) {
         </div>
         <div class="student-page-heading" ${page.compactHeading ? 'hidden' : ''}>
           <div>
-            <p class="eyebrow">${escapeHtml(eyebrow)}</p>
             <h2>${escapeHtml(title)}</h2>
             <p>${escapeHtml(description)}</p>
           </div>
@@ -1534,6 +1592,54 @@ function calendarEventTypeStudentLabel(value) {
   })[String(value || '').toUpperCase()] || 'Evento académico';
 }
 
+// Trabalho que depende do estudante; o que está em avaliação depende do avaliador.
+function lessonNeedsWork(item) {
+  if (!item || moduleContentAccessStatus(item.progress) !== 'AVAILABLE') return false;
+  const status = moduleEvaluationStatus(item.progress, item.activeAttempt);
+  return ['NOT_STARTED', 'IN_PROGRESS'].includes(status)
+    || (!['APPROVED', 'UNDER_REVIEW'].includes(status) && Boolean(item.activeAttempt?.retryAuthorized));
+}
+
+function lessonLockReason(lesson = {}) {
+  const required = state.dashboard?.lessons?.find((item) => item.lesson.lessonId === lesson.prerequisiteLessonId);
+  return required ? `Disponível depois da aprovação em «${required.lesson.title}».`
+    : 'Ainda não está disponível para a sua matrícula.';
+}
+
+function calendarGroupsTemplate(events) {
+  const today = new Date();
+  const dayStart = (offset) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset).getTime();
+  const groups = [
+    ['Hoje', dayStart(0), dayStart(1)],
+    ['Próximos 7 dias', dayStart(1), dayStart(8)],
+    ['Mais tarde', dayStart(8), Infinity]
+  ];
+  return groups.map(([label, from, until]) => {
+    const items = events.filter((event) => {
+      const start = new Date(event.startAt).getTime();
+      return start >= from && start < until;
+    });
+    if (!items.length) return '';
+    return `
+      <div class="student-calendar-group">
+        <h3>${label}</h3>
+        <ul class="student-calendar-list">
+          ${items.map((event) => `
+            <li class="student-calendar-event">
+              <time datetime="${escapeHtml(event.startAt)}">${escapeHtml(formatDate(event.startAt))}</time>
+              <div>
+                <strong>${escapeHtml(event.title || 'Evento académico')}</strong>
+                <span>${escapeHtml(calendarEventTypeStudentLabel(event.eventType))}</span>
+                ${event.description ? `<span>${escapeHtml(event.description)}</span>` : ''}
+              </div>
+            </li>
+          `).join('')}
+        </ul>
+      </div>
+    `;
+  }).join('');
+}
+
 function moduleStatusPairTemplate(progress = {}, attempt = null) {
   const accessStatus = moduleContentAccessStatus(progress);
   const evaluationStatus = moduleEvaluationStatus(progress, attempt);
@@ -1552,6 +1658,7 @@ function moduleStatusPairTemplate(progress = {}, attempt = null) {
 }
 
 async function renderDashboard(view = 'overview') {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A carregar o curso...');
 
@@ -1566,7 +1673,7 @@ async function renderDashboard(view = 'overview') {
       return { pushConfiguration: {}, subscriptionCount: 0 };
     })
   ]);
-  await refreshPushState(pushData);
+  if (!isCurrent()) return;
   setNotificationState(notificationData);
   state.myCourses = Array.isArray(home.courses) ? home.courses : [];
   state.selectedCourseId = home.selectedCourseId || state.selectedCourseId || config.courseId || '';
@@ -1591,16 +1698,18 @@ async function renderDashboard(view = 'overview') {
   const approvedLessons = dashboard.lessons.filter((item) => moduleEvaluationStatus(item.progress, item.activeAttempt) === 'APPROVED').length;
   const videos = videoGallery();
   const totalHoursLabel = dashboard.course.totalHours ? `${dashboard.course.totalHours} horas` : 'Carga horária por definir';
-  const nextLessonItem = dashboard.lessons.find((item) => (
-    moduleContentAccessStatus(item.progress) === 'AVAILABLE'
-    && moduleEvaluationStatus(item.progress, item.activeAttempt) !== 'APPROVED'
-  ))
+  const nextLessonItem = dashboard.lessons.find(lessonNeedsWork)
     || dashboard.lessons.find((item) => moduleContentAccessStatus(item.progress) === 'AVAILABLE')
     || null;
-  const pendingActivities = dashboard.lessons.filter((item) => (
-    moduleContentAccessStatus(item.progress) === 'AVAILABLE'
-    && moduleEvaluationStatus(item.progress, item.activeAttempt) !== 'APPROVED'
+  const nextLessonStatus = nextLessonItem && moduleEvaluationStatus(nextLessonItem.progress, nextLessonItem.activeAttempt);
+  const nextLessonAction = !lessonNeedsWork(nextLessonItem) ? 'Rever conteúdo'
+    : nextLessonStatus === 'NOT_STARTED' ? 'Abrir aula' : nextLessonStatus === 'IN_PROGRESS' ? 'Continuar atividade' : 'Corrigir e reenviar';
+  const pendingActivities = dashboard.lessons.filter(lessonNeedsWork).length;
+  const underReview = dashboard.lessons.filter((item) => (
+    moduleEvaluationStatus(item.progress, item.activeAttempt) === 'UNDER_REVIEW'
   )).length;
+  const corrections = dashboard.lessons.filter((item) => item.activeAttempt
+    && moduleEvaluationStatus(item.progress, item.activeAttempt) === 'CORRECTION_REQUIRED');
   const latestFeedbackItem = dashboard.lessons
     .filter((item) => item.activeAttempt?.reviewComments)
     .sort((left, right) => new Date(right.activeAttempt?.reviewedAt || 0) - new Date(left.activeAttempt?.reviewedAt || 0))[0] || null;
@@ -1631,8 +1740,8 @@ async function renderDashboard(view = 'overview') {
     },
     courses: {
       eyebrow: 'Meus cursos',
-      title: 'Cursos disponíveis',
-      description: 'Consulte os cursos associados ao seu perfil e escolha o percurso que pretende abrir.'
+      title: 'Os seus cursos',
+      description: 'Escolha o curso que pretende abrir.'
     },
     lessons: {
       eyebrow: 'Aulas e módulos',
@@ -1656,7 +1765,7 @@ async function renderDashboard(view = 'overview') {
       <article class="student-next-step">
         <div class="student-next-step-head">
           <div>
-            <p class="eyebrow">O seu percurso · ${escapeHtml(platformYear)}</p>
+            <p class="eyebrow">O seu percurso</p>
             <p class="student-welcome">${escapeHtml(greeting)}</p>
             <h1 class="student-course-title">${escapeHtml(dashboard.course.title)}</h1>
             <p>${escapeHtml(dashboard.course.courseCode)} · ${escapeHtml(totalHoursLabel)}</p>
@@ -1664,12 +1773,12 @@ async function renderDashboard(view = 'overview') {
           <span class="status-pill ${statusClass(dashboard.enrollment.status)}">${escapeHtml(statusLabel(dashboard.enrollment.status))}</span>
         </div>
         <div class="student-next-lesson">
-          <span>Próxima aula</span>
+          <span>${lessonNeedsWork(nextLessonItem) || !nextLessonItem ? 'Próxima aula' : 'Aula para rever'}</span>
           <h2>${escapeHtml(nextLessonItem?.lesson?.title || 'Sem aula disponível neste momento')}</h2>
           <p>${escapeHtml(nextLessonItem?.lesson?.summary || 'Consulte os módulos para acompanhar o seu percurso.')}</p>
         </div>
         <div class="student-next-step-footer">
-          ${nextLessonItem ? `<button class="button button-primary" type="button" data-open-lesson="${escapeHtml(nextLessonItem.lesson?.lessonId || '')}">Continuar a estudar</button>` : '<a class="button button-primary" href="#/lessons">Ver módulos</a>'}
+          ${nextLessonItem ? `<button class="button button-primary" type="button" data-open-lesson="${escapeHtml(nextLessonItem.lesson?.lessonId || '')}">${nextLessonAction}</button>` : '<a class="button button-primary" href="#/lessons">Ver módulos</a>'}
           <a class="button button-secondary" href="${escapeHtml(config.institutionalUrl)}" target="_blank" rel="noopener">Página do evento</a>
         </div>
       </article>
@@ -1687,17 +1796,34 @@ async function renderDashboard(view = 'overview') {
         ${certificateButton}
       </aside>
     </section>
+    ${corrections.length ? `
+      <section class="student-attention" aria-labelledby="studentAttentionTitle">
+        <h2 id="studentAttentionTitle">Correções pedidas</h2>
+        <ul>
+          ${corrections.map((item) => `
+            <li>
+              <div>
+                <strong>${escapeHtml(item.lesson.title)}</strong>
+                <p>${escapeHtml(item.activeAttempt.reviewComments || 'Consulte as orientações do avaliador.')}</p>
+              </div>
+              <button class="button button-secondary" type="button" data-check-attempt="${escapeHtml(item.activeAttempt.attemptId)}"
+                aria-label="Ver avaliação de ${escapeHtml(item.lesson.title)}">Ver avaliação</button>
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+    ` : ''}
     <section class="dashboard-insights student-priority-grid" aria-label="Prazos e acompanhamento">
       <article class="insight-card priority-card">
-        <img src="${iconUrl('calendar-days', goldIcon)}" alt="">
+        <img src="${iconUrl('calendar-days', accentIcon)}" alt="">
         <div><span>Próximo prazo</span><strong>${escapeHtml(nextDeadlineLabel)}</strong></div>
       </article>
       <article class="insight-card priority-card">
-        <img src="${iconUrl('clipboard-list', goldIcon)}" alt="">
-        <div><span>Atividades pendentes</span><strong>${pendingActivities}</strong></div>
+        <img src="${iconUrl('clipboard-list', accentIcon)}" alt="">
+        <div><span>Atividades por fazer</span><strong>${pendingActivities}${underReview ? ` · ${underReview} em avaliação` : ''}</strong></div>
       </article>
       <article class="insight-card priority-card">
-        <img src="${iconUrl('message-square', goldIcon)}" alt="">
+        <img src="${iconUrl('message-square', accentIcon)}" alt="">
         <div>
           <span>Último feedback</span>
           <strong>${escapeHtml(latestFeedbackItem?.activeAttempt?.reviewComments || 'Sem feedback novo')}</strong>
@@ -1711,28 +1837,19 @@ async function renderDashboard(view = 'overview') {
           <h2>Próximos eventos</h2>
         </div>
       </div>
-      <div class="student-calendar-list">
-        ${upcomingCalendarEvents.length ? upcomingCalendarEvents.slice(0, 4).map((event) => `
-          <article class="student-calendar-event">
-            <time datetime="${escapeHtml(event.startAt)}">${escapeHtml(formatDate(event.startAt))}</time>
-            <div>
-              <strong>${escapeHtml(event.title || 'Evento académico')}</strong>
-              <span>${escapeHtml(event.description || calendarEventTypeStudentLabel(event.eventType))}</span>
-            </div>
-          </article>
-        `).join('') : '<div class="video-empty">Não existem eventos futuros agendados para esta edição.</div>'}
-      </div>
+      ${upcomingCalendarEvents.length ? calendarGroupsTemplate(upcomingCalendarEvents)
+        : '<p class="empty-note">Não há eventos próximos.</p>'}
     </section>
-    <section class="video-panel" aria-label="Galeria de vídeos">
-      <div class="video-panel-copy">
-        <p class="eyebrow">Galeria</p>
-        <h2>Vídeos da Summer School</h2>
-        <p>Assista aos vídeos de apoio adicionados pela administração.</p>
-      </div>
-      <div class="video-gallery ${videos.length ? '' : 'is-empty'}">
-        ${videos.length ? videos.map(videoCardTemplate).join('') : '<div class="video-empty">Ainda não existem vídeos publicados.</div>'}
-      </div>
-    </section>
+    ${videos.length ? `
+      <section class="video-panel" aria-label="Galeria de vídeos">
+        <div class="video-panel-copy">
+          <h2>Vídeos de apoio</h2>
+          <p>Vídeos publicados pela instituição.</p>
+        </div>
+        <div class="video-gallery">${videos.map(videoCardTemplate).join('')}</div>
+      </section>
+    ` : ''}
+    ${approvedLessons ? '' : `
     <section class="information-panel">
       <h3>Como funciona a plataforma</h3>
       <div class="information-grid">
@@ -1742,9 +1859,10 @@ async function renderDashboard(view = 'overview') {
         <div><strong>4.</strong><span>Acompanhe a avaliação.</span></div>
       </div>
     </section>
+    `}
   `;
   const coursesContent = `
-    <section class="student-courses-panel" aria-label="Cursos disponíveis">
+    <section class="student-courses-panel" aria-label="Os seus cursos">
       <div class="student-course-list">
         ${state.myCourses.length ? state.myCourses.map(studentCourseCardTemplate).join('') : `
           <div class="video-empty">Ainda não existem cursos associados ao seu perfil.</div>
@@ -1752,16 +1870,22 @@ async function renderDashboard(view = 'overview') {
       </div>
     </section>
   `;
+  const searchTerm = state.lessonQuery.toLocaleLowerCase('pt');
+  const visibleLessons = dashboard.lessons.filter(({ lesson }) => (
+    `${lesson.title || ''} ${lesson.summary || ''}`.toLocaleLowerCase('pt').includes(searchTerm)
+  ));
   const lessonsContent = `
     <section class="section-heading lesson-section-heading">
       <div>
-        <p class="eyebrow">Percurso formativo</p>
-        <h2>Aulas da Summer School</h2>
+        <h2>${state.lessonQuery ? `Resultados para “${escapeHtml(state.lessonQuery)}”` : escapeHtml(dashboard.course.title)}</h2>
+        ${state.lessonQuery ? `<p role="status">${visibleLessons.length} de ${totalLessons} aulas
+          <button class="text-button" type="button" data-clear-lesson-search>Limpar pesquisa</button></p>` : ''}
       </div>
       <span class="course-hours">${escapeHtml(totalHoursLabel)}</span>
     </section>
     <div class="lesson-grid">
-      ${dashboard.lessons.length ? dashboard.lessons.map(lessonCardTemplate).join('') : '<div class="video-empty">Ainda não existem módulos publicados para este curso.</div>'}
+      ${visibleLessons.length ? visibleLessons.map(lessonCardTemplate).join('')
+        : `<div class="video-empty">${totalLessons ? 'Nenhuma aula corresponde à pesquisa.' : 'Ainda não existem módulos publicados para este curso.'}</div>`}
     </div>
   `;
   const submissionsContent = `
@@ -1776,11 +1900,11 @@ async function renderDashboard(view = 'overview') {
   const gradesContent = `
     <section class="dashboard-insights" aria-label="Resumo do desempenho">
       <article class="insight-card">
-        <img src="${iconUrl('checked-checkbox', goldIcon)}" alt="">
+        <img src="${iconUrl('checked-checkbox', accentIcon)}" alt="">
         <div><span>Aprovadas</span><strong>${approvedLessons}/${totalLessons}</strong></div>
       </article>
       <article class="insight-card">
-        <img src="${iconUrl('bar-chart', goldIcon)}" alt="">
+        <img src="${iconUrl('bar-chart', accentIcon)}" alt="">
         <div><span>Progresso geral</span><strong>${dashboard.enrollment.progressPercent}%</strong></div>
       </article>
     </section>
@@ -1806,6 +1930,11 @@ async function renderDashboard(view = 'overview') {
     button.addEventListener('click', () => {
       location.hash = `#/lesson/${button.dataset.openLesson}`;
     });
+  });
+
+  root.querySelector('[data-clear-lesson-search]')?.addEventListener('click', () => {
+    state.lessonQuery = '';
+    route();
   });
 
   root.querySelectorAll('[data-select-student-course]').forEach((button) => {
@@ -1834,8 +1963,11 @@ async function renderDashboard(view = 'overview') {
 
   bindVideoSoundEvents();
   startNotificationPolling();
-  maybeShowPushRecommendation();
   renderMath();
+  // A verificação do dispositivo pode demorar e não deve atrasar o conteúdo.
+  refreshPushState(pushData)
+    .then(() => { if (isCurrent()) maybeShowPushRecommendation(); })
+    .catch((error) => console.warn('Não foi possível verificar as notificações Push.', error));
 }
 
 function studentCourseCardTemplate(item) {
@@ -1856,16 +1988,15 @@ function studentCourseCardTemplate(item) {
         <p>${escapeHtml(course.description || 'Curso associado ao seu perfil.')}</p>
       </div>
       <dl>
+        ${offering.name || group?.name ? `<div><dt>Turma</dt><dd>${escapeHtml(offering.name || group.name)}</dd></div>` : ''}
         <div><dt>Progresso</dt><dd>${Number(enrollment.progressPercent || 0)}%</dd></div>
         <div><dt>Módulos</dt><dd>${item.lessonCount || 0}</dd></div>
         <div><dt>Dias restantes</dt><dd>${escapeHtml(remainingDays)}</dd></div>
       </dl>
-      <button class="button ${active ? 'button-disabled' : 'button-secondary'}" type="button"
-        data-select-student-course="${escapeHtml(course.courseId)}"
-        data-enrollment-id="${escapeHtml(enrollment.enrollmentId || '')}"
-        ${active ? 'disabled' : ''}>
-        ${active ? 'Curso aberto' : 'Abrir curso'}
-      </button>
+      ${active ? '<a class="button button-primary" href="#/lessons">Ver aulas</a>' : `
+        <button class="button button-secondary" type="button"
+          data-select-student-course="${escapeHtml(course.courseId)}"
+          data-enrollment-id="${escapeHtml(enrollment.enrollmentId || '')}">Abrir curso</button>`}
     </article>
   `;
 }
@@ -1886,7 +2017,7 @@ function studentSubmissionRowTemplate(item) {
       <div class="student-status-index">${escapeHtml(String(lesson.lessonNumber || '').padStart(2, '0'))}</div>
       <div>
         <h3>${escapeHtml(lesson.title || 'Módulo')}</h3>
-        <p>${escapeHtml(lesson.summary || 'Atividade associada ao módulo.')}</p>
+        <p>${escapeHtml(locked && !reviewable ? lessonLockReason(lesson) : lesson.summary || 'Atividade associada ao módulo.')}</p>
       </div>
       ${moduleStatusPairTemplate(progress, activeAttempt)}
       <div class="student-status-actions">${action}</div>
@@ -1904,12 +2035,20 @@ function studentGradeRowTemplate(item) {
       <div class="student-status-index">${escapeHtml(String(lesson.lessonNumber || '').padStart(2, '0'))}</div>
       <div>
         <h3>${escapeHtml(lesson.title || 'Módulo')}</h3>
-        <p>${escapeHtml(evaluationStatus === 'APPROVED' ? 'Módulo aprovado.' : 'A aguardar conclusão ou avaliação.')}</p>
+        <p>${escapeHtml(item.activeAttempt?.reviewComments || gradeStatusMessage(evaluationStatus))}</p>
       </div>
       <strong class="student-score-value">${escapeHtml(score)}</strong>
       <span class="status-pill ${statusClass(evaluationStatus)}">${escapeHtml(statusLabel(evaluationStatus))}</span>
     </article>
   `;
+}
+
+function gradeStatusMessage(status) {
+  return ({
+    NOT_STARTED: 'Ainda não iniciou a atividade.',
+    IN_PROGRESS: 'Atividade em curso, por submeter.',
+    APPROVED: 'Módulo aprovado.'
+  })[status] || reviewStatusMessage(status);
 }
 
 function courseRemainingDaysLabel(endDate) {
@@ -1956,7 +2095,7 @@ function notificationItemTemplate(notification) {
     <article class="notification-item ${notification.readAt ? '' : 'is-unread'}"
       data-notification-id="${escapeHtml(notification.notificationId)}">
       <div class="notification-item-icon" aria-hidden="true">
-        <img src="${iconUrl(meta.icon, notification.readAt ? blueIcon : goldIcon)}" alt="">
+        <img src="${iconUrl(meta.icon, notification.readAt ? blueIcon : accentIcon)}" alt="">
       </div>
       <div class="notification-item-copy">
         <div class="notification-item-meta">
@@ -1975,6 +2114,7 @@ function notificationItemTemplate(notification) {
 }
 
 async function renderNotifications() {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A carregar notificações...');
 
@@ -1984,6 +2124,7 @@ async function renderNotifications() {
     api.pushConfiguration()
   ]);
   await refreshPushState(pushData);
+  if (!isCurrent()) return;
   state.myCourses = Array.isArray(home.courses) ? home.courses : [];
   state.selectedCourseId = home.selectedCourseId || state.selectedCourseId || config.courseId || '';
   state.selectedEnrollmentId = home.selectedEnrollmentId || state.selectedEnrollmentId || '';
@@ -2099,6 +2240,7 @@ async function refreshAllUnreadIndicators() {
 }
 
 async function renderChat(initialRoomId = '') {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A preparar as conversas...');
 
@@ -2106,6 +2248,7 @@ async function renderChat(initialRoomId = '') {
     api.studentHome(state.selectedCourseId, state.selectedEnrollmentId),
     api.notifications({ limit: 6 })
   ]);
+  if (!isCurrent()) return;
   state.myCourses = Array.isArray(home.courses) ? home.courses : [];
   state.selectedCourseId = home.selectedCourseId || state.selectedCourseId || config.courseId || '';
   state.selectedEnrollmentId = home.selectedEnrollmentId || state.selectedEnrollmentId || '';
@@ -2142,6 +2285,7 @@ async function renderChat(initialRoomId = '') {
 }
 
 async function renderProfile() {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A carregar perfil...');
 
@@ -2154,6 +2298,7 @@ async function renderProfile() {
   state.notificationChannelInfo = courseBundle.notificationChannelInfo || null;
   setNotificationState(notificationData);
   await refreshPushState(pushData);
+  if (!isCurrent()) return;
   const student = courseBundle?.student || state.dashboard?.student || {};
   const channelInfo = state.notificationChannelInfo || {};
   const telegramInfo = channelInfo.telegram || {};
@@ -2707,7 +2852,8 @@ function lessonCardTemplate(item) {
           <span>Teoria: ${lesson.theoryMinutes} min</span>
           <span>Prática: ${lesson.exerciseMinutes + lesson.individualMinutes} min</span>
         </div>
-        ${progress.score !== null
+        ${locked && !reviewState ? `<p class="lesson-lock-reason">${escapeHtml(lessonLockReason(lesson))}</p>` : ''}
+        ${progress.score !== null && progress.score !== undefined
           ? `<p class="score-line">Classificação: <strong>${progress.score}%</strong></p>`
           : ''}
         <div class="lesson-card-actions">${action}</div>
@@ -2717,10 +2863,12 @@ function lessonCardTemplate(item) {
 }
 
 async function openLesson(lessonId) {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A carregar a aula...');
 
   const lessonData = await api.getLesson(lessonId, state.selectedEnrollmentId);
+  if (!isCurrent()) return;
   state.lesson = lessonData;
 
   let activeAttempt = lessonData.activeAttempt || state.dashboard?.lessons?.find(
@@ -2734,6 +2882,7 @@ async function openLesson(lessonId) {
   let attemptData = null;
   if (activeAttempt) {
     attemptData = await api.attemptStatus(activeAttempt.attemptId);
+    if (!isCurrent()) return;
     activeAttempt = attemptData.attempt;
   }
 
@@ -2745,20 +2894,20 @@ async function openLesson(lessonId) {
       <aside class="lesson-sidebar">
         <button class="text-button lesson-back-button" id="backDashboard">
           <img src="${iconUrl('arrow-left', blueIcon)}" alt="">
-          Voltar ao curso
+          Todas as aulas
         </button>
         <p class="eyebrow">Aula ${lessonData.lesson.lessonNumber}</p>
         <h2>${escapeHtml(lessonData.lesson.title)}</h2>
         <div class="lesson-time-summary">
           <span>Teoria<strong>${lessonData.lesson.theoryMinutes} min</strong></span>
-          <span>Exercicios<strong>${lessonData.lesson.exerciseMinutes} min</strong></span>
+          <span>Exercícios<strong>${lessonData.lesson.exerciseMinutes} min</strong></span>
           <span>Individual<strong>${lessonData.lesson.individualMinutes} min</strong></span>
           <span>Submissão<strong>${lessonData.lesson.submissionDurationMinutes} min</strong></span>
         </div>
-        <nav id="lessonNavigation" class="lesson-navigation"></nav>
+        <nav id="lessonNavigation" class="lesson-navigation" aria-label="Secções da aula"></nav>
       </aside>
 
-      <main class="lesson-main">
+      <div class="lesson-main">
         <header class="lesson-header">
           ${moduleStatusPairTemplate(lessonData.progress, activeAttempt)}
           <h1>${escapeHtml(lessonData.lesson.title)}</h1>
@@ -2772,12 +2921,13 @@ async function openLesson(lessonId) {
         <section id="assessmentArea" class="assessment-area">
           ${assessmentTemplate(lessonData, activeAttempt, attemptData)}
         </section>
-      </main>
+        ${lessonStepsTemplate(lessonId)}
+      </div>
     </div>
   `;
 
   document.querySelector('#backDashboard').addEventListener('click', () => {
-    location.hash = '#/';
+    location.hash = '#/lessons';
   });
 
   buildLessonNavigation();
@@ -2789,6 +2939,25 @@ async function openLesson(lessonId) {
   }
 
   renderMath();
+}
+
+function lessonStepsTemplate(lessonId) {
+  const lessons = state.dashboard?.lessons || [];
+  const index = lessons.findIndex((item) => item.lesson.lessonId === lessonId);
+  if (index < 0 || lessons.length < 2) return '';
+  const step = (item, label) => {
+    if (!item) return '<span></span>';
+    const title = escapeHtml(item.lesson.title);
+    return moduleContentAccessStatus(item.progress) === 'AVAILABLE'
+      ? `<a href="#/lesson/${escapeHtml(item.lesson.lessonId)}"><small>${label}</small><strong>${title}</strong></a>`
+      : `<div><small>${label}</small><strong>${title}</strong><p>${escapeHtml(lessonLockReason(item.lesson))}</p></div>`;
+  };
+  return `
+    <nav class="lesson-steps" aria-label="Outras aulas">
+      ${step(lessons[index - 1], 'Aula anterior')}
+      ${step(lessons[index + 1], 'Aula seguinte')}
+    </nav>
+  `;
 }
 
 function contentSectionTemplate(section) {
@@ -2809,7 +2978,7 @@ function assessmentTemplate(lessonData, attempt, attemptData) {
   if (evaluationStatus === 'APPROVED') {
     return `
       <div class="completion-card">
-        <div class="completion-icon"><img src="${iconUrl('circle-check', goldIcon)}" alt=""></div>
+        <div class="completion-icon"><img src="${iconUrl('circle-check', accentIcon)}" alt=""></div>
         <h2>Aula aprovada</h2>
         <p>Obteve ${lessonData.progress.score}% e pode rever todo o conteúdo.</p>
         ${submittedFilesPanelTemplate(attemptData)}
@@ -2920,7 +3089,7 @@ function attemptFormTemplate(lessonData, attempt, attemptData) {
     <div class="submission-box">
       <label class="authorship-check">
         <input type="checkbox" id="authorshipConfirmation">
-        <span>Confirmo que resolvi pessoalmente os exercicios apresentados.</span>
+        <span>Confirmo que resolvi pessoalmente os exercícios apresentados.</span>
       </label>
       <button class="button button-primary" id="submitAttempt">Submeter atividade</button>
       <p class="submission-warning">
@@ -2942,6 +3111,7 @@ function questionTemplate(question, answer = null) {
     field = `
       <textarea rows="${question.questionType === 'LONG_TEXT' ? 6 : 3}"
         data-answer-text="${escapeHtml(question.questionId)}"
+        aria-label="Resposta à questão ${escapeHtml(String(question.questionOrder))}"
         placeholder="Escreva a sua resposta...">${escapeHtml(answer?.answerText || '')}</textarea>
     `;
   }
@@ -2952,7 +3122,7 @@ function questionTemplate(question, answer = null) {
       <h3>${escapeHtml(question.prompt)}</h3>
       <p class="question-points">${question.isRequired ? 'Resposta obrigatória' : 'Resposta opcional'}</p>
       ${field}
-      <div class="save-indicator" data-save-indicator="${escapeHtml(question.questionId)}"></div>
+      <div class="save-indicator" role="status" data-save-indicator="${escapeHtml(question.questionId)}"></div>
     </article>
   `;
 }
@@ -3129,7 +3299,10 @@ function bindAssessmentEvents() {
   const delayedSave = debounce(saveTextAnswer, 750);
 
   root.querySelectorAll('[data-answer-text]').forEach((field) => {
-    field.addEventListener('input', () => delayedSave(field));
+    field.addEventListener('input', () => {
+      unsavedAnswers.add(field.dataset.answerText);
+      delayedSave(field);
+    });
     field.addEventListener('blur', () => saveTextAnswer(field));
   });
 
@@ -3216,8 +3389,17 @@ async function startAttempt(event) {
   }
 }
 
+// Respostas escritas que o servidor ainda não confirmou.
+const unsavedAnswers = new Set();
+
+function savedLabel() {
+  return `Guardado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
 async function saveTextAnswer(field) {
   const questionId = field.dataset.answerText;
+  if (!unsavedAnswers.has(questionId)) return;
+  const value = field.value;
   const indicator = document.querySelector(
     `[data-save-indicator="${CSS.escape(questionId)}"]`
   );
@@ -3226,11 +3408,15 @@ async function saveTextAnswer(field) {
 
   try {
     await api.saveAnswer(state.attempt.attemptId, questionId, {
-      answerText: field.value
+      answerText: value
     });
-    indicator.textContent = 'Guardado';
+    // O texto pode ter mudado enquanto o pedido estava em curso.
+    if (field.value === value) {
+      unsavedAnswers.delete(questionId);
+      indicator.textContent = savedLabel();
+    }
   } catch (error) {
-    indicator.textContent = 'Erro ao guardar';
+    indicator.textContent = 'Não foi possível guardar. A resposta continua neste ecrã.';
     handleError(error, false);
   }
 }
@@ -3244,14 +3430,16 @@ async function saveOptionAnswer(input) {
   const indicator = card.querySelector('[data-save-indicator]');
 
   indicator.textContent = 'A guardar...';
+  unsavedAnswers.add(questionId);
 
   try {
     await api.saveAnswer(state.attempt.attemptId, questionId, {
       selectedOptionId: value
     });
-    indicator.textContent = 'Guardado';
+    unsavedAnswers.delete(questionId);
+    indicator.textContent = savedLabel();
   } catch (error) {
-    indicator.textContent = 'Erro ao guardar';
+    indicator.textContent = 'Não foi possível guardar. A resposta continua neste ecrã.';
     handleError(error, false);
   }
 }
@@ -3411,6 +3599,14 @@ async function submitAttempt(event) {
     return;
   }
 
+  if (unsavedAnswers.size) {
+    await Promise.all([...root.querySelectorAll('[data-answer-text]')].map(saveTextAnswer));
+    if (unsavedAnswers.size) {
+      showToast('Há respostas por guardar. Verifique a ligação e tente de novo.', 'warning');
+      return;
+    }
+  }
+
   if (!window.confirm('Confirmar a submissão final da atividade?')) return;
 
   const button = event.currentTarget;
@@ -3508,6 +3704,7 @@ async function refreshExpiredAttempt() {
 }
 
 function clearTimers() {
+  unsavedAnswers.clear();
   activeChatWorkspace?.destroy();
   activeChatWorkspace = null;
   window.clearInterval(state.timerId);
@@ -3637,7 +3834,10 @@ function buildLessonNavigation() {
     button.addEventListener('click', () => {
       document
         .querySelector(`#section-${CSS.escape(button.dataset.scrollSection)}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ?.scrollIntoView({
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          block: 'start'
+        });
     });
   });
 }
@@ -3819,10 +4019,12 @@ async function renderCertificate() {
 }
 
 async function renderCertifications() {
+  const isCurrent = beginView();
   clearTimers();
   root.innerHTML = loadingTemplate('A carregar as certificações...');
 
   const result = await api.certifications(state.selectedCourseId, state.selectedEnrollmentId);
+  if (!isCurrent()) return;
   const settings = result.settings || {};
   const certificates = result.certificates || [];
   const requests = result.requests || [];
@@ -3844,8 +4046,9 @@ async function renderCertifications() {
     root.innerHTML = studentAppShell('certifications', `
       <div class="completion-card standalone-card">
         <h1>Certificações ainda indisponíveis</h1>
-        <p>Conclua e obtenha aprovação em todos os módulos do curso para libertar os certificados.</p>
-        <a class="button button-secondary" href="#/">Voltar ao curso</a>
+        <p>O certificado depende da aprovação em todos os módulos do curso.</p>
+        ${missingModulesTemplate()}
+        <a class="button button-secondary" href="#/lessons">Ver aulas</a>
       </div>
     `, {
       eyebrow: 'Certificados',
@@ -3864,7 +4067,7 @@ async function renderCertifications() {
     <section class="certifications-shell certifications-page">
       <div class="certifications-header">
         <div class="certifications-header-icon" aria-hidden="true">
-          <img src="${iconUrl('award', goldIcon)}" alt="">
+          <img src="${iconUrl('award', accentIcon)}" alt="">
         </div>
         <div>
           <p class="eyebrow">Minhas certificações</p>
@@ -3903,6 +4106,20 @@ async function renderCertifications() {
   });
   root.querySelector('[data-request-participation]')?.addEventListener('click', requestParticipationCertificate);
   reportHeight();
+}
+
+function missingModulesTemplate() {
+  const missing = (state.dashboard?.lessons || []).filter((item) => (
+    moduleEvaluationStatus(item.progress, item.activeAttempt) !== 'APPROVED'
+  ));
+  if (!missing.length) return '';
+  return `
+    <h2 class="missing-modules-title">Falta aprovação em ${missing.length} ${missing.length === 1 ? 'módulo' : 'módulos'}</h2>
+    <ul class="missing-modules">
+      ${missing.map((item) => `<li><span>${escapeHtml(item.lesson.title)}</span>
+        <span>${escapeHtml(statusLabel(moduleEvaluationStatus(item.progress, item.activeAttempt)))}</span></li>`).join('')}
+    </ul>
+  `;
 }
 
 function participationConditionsTemplate(settings, certificate, requests) {
@@ -4473,7 +4690,7 @@ function showReviewDialog(attemptData) {
   overlay.className = 'dialog-overlay';
   overlay.innerHTML = `
     <div class="dialog-card">
-      <button class="dialog-close" type="button" aria-label="Fechar">A—</button>
+      <button class="dialog-close" type="button" aria-label="Fechar">×</button>
       ${reviewStateTemplate(attemptData.attempt, attemptData.latestReview, attemptData)}
     </div>
   `;
@@ -4497,7 +4714,7 @@ function renderStudentRouteError() {
   root.innerHTML = `
     <section class="view-state view-state-error" role="alert">
       <span class="view-state-icon" aria-hidden="true">
-        <img src="${iconUrl('circle-alert', goldIcon)}" alt="">
+        <img src="${iconUrl('circle-alert', accentIcon)}" alt="">
       </span>
       <div>
         <p class="eyebrow">Ligação interrompida</p>
@@ -4542,7 +4759,7 @@ function initializeThemeToggle() {
 function studentGreeting(fullName) {
   const hour = new Date().getHours();
   const period = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
-  return `${period}, ${fullName}, seja bem-vindo ao LMTWEBNAIRS Summer School 2026`;
+  return `${period}, ${fullName}`;
 }
 
 function iconUrl(name, color) {
@@ -4652,7 +4869,7 @@ function updateThemeIcons(theme) {
   document.querySelectorAll(`img[src^="${lucideIconsBase}/"]`).forEach((image) => {
     const url = new URL(image.src);
     const currentColor = (url.searchParams.get('color') || '').replace('#', '').toLowerCase();
-    const originalColor = image.dataset.iconColor || (currentColor === 'ffffff' ? goldIcon : currentColor);
+    const originalColor = image.dataset.iconColor || (currentColor === 'ffffff' ? accentIcon : currentColor);
     image.dataset.iconColor = originalColor;
     url.searchParams.set('color', `#${theme === 'dark' ? 'ffffff' : originalColor}`);
     image.src = url.toString();

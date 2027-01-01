@@ -178,7 +178,7 @@ function renderBrandFavicon(image) {
 
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-  context.shadowColor = 'rgba(255, 248, 228, 0.35)';
+  context.shadowColor = 'rgba(255, 255, 255, 0.35)';
   context.shadowBlur = 8;
   context.drawImage(image, x, y, width, height);
   context.shadowColor = 'transparent';
