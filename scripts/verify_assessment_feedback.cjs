@@ -99,7 +99,7 @@ window.__qaAssessmentPolicy = (data, mode = 'review') => {
       await page.addInitScript(origin => {
         window.COURSE_PLATFORM_API_URL = `${origin}/api/index`;
       }, base);
-      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'index.html'}`);
+      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'entrar.html'}`);
       await page.waitForFunction(() => Boolean(window.__qaAssessmentPolicy));
 
       if (panel === 'admin') {

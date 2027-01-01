@@ -1,109 +1,93 @@
 <!doctype html>
-<html lang="pt">
+<html lang="pt-PT">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#00365B">
-  <meta name="description" content="Plataforma digital da LMTWEBNAIRS Summer School 2026.">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>LMTWEBNAIRS Summer School</title>
-
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./assets/app-icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon-180.png">
-
+  <meta name="description" content="Encontre cursos publicados por instituições na LMTWEB. Compare modalidade, duração e programa antes de escolher.">
+  <title>Encontre o curso certo · LMTWEB</title>
+  <script>
+    if (location.hash.startsWith('#/') || new URLSearchParams(location.search).has('returnTo')) {
+      location.replace('/entrar' + location.search + location.hash);
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <script>
-    (() => {
-      const saved = localStorage.getItem('lssTheme');
-      document.documentElement.dataset.theme = saved || 'light';
-    })();
-  </script>
-  <link rel="stylesheet" href="./assets/css/styles.css">
-  <link rel="stylesheet" href="./assets/css/workspace-redesign.css">
-
-  <script>
-    window.MathJax = {
-      tex: {
-        inlineMath: [['\\(', '\\)']],
-        displayMath: [['\\[', '\\]']]
-      },
-      options: {
-        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
-      }
-    };
-  </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-  <script defer src="./config.js"></script>
-  <script type="module" src="./app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
+  <link rel="stylesheet" href="/assets/css/home.css">
+  <script type="module" src="/home.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#app">Saltar para o conteúdo principal</a>
-  <header class="site-header">
-    <div class="site-brand">
-      <span class="site-brand-symbol">LSS</span>
-      <span class="site-brand-copy">
-        <strong>LMTWEBNAIRS</strong>
-        <small>Summer School</small>
-      </span>
+  <a class="skip-link" href="#conteudo">Saltar para o conteúdo</a>
+  <header class="public-header">
+    <div class="public-header-inner">
+      <a class="public-brand" href="/" aria-label="LMTWEB — página inicial"><span aria-hidden="true">L</span>LMTWEB</a>
+      <a class="header-areas" href="#areas">Áreas <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></a>
+      <form class="header-search" action="/explorar" method="get" role="search">
+        <label class="visually-hidden" for="headerSearch">Pesquisar curso, tema ou instituição</label>
+        <input id="headerSearch" type="search" name="q" placeholder="Pesquisar curso, tema ou instituição" maxlength="100">
+        <button type="submit" aria-label="Pesquisar"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+      </form>
+      <nav aria-label="Navegação principal"><a href="/explorar">Cursos</a><a href="#instituicoes">Instituições</a></nav>
+      <a class="header-login" href="/entrar">Entrar</a>
+      <button class="theme-button" id="themeButton" type="button" aria-label="Mudar para modo escuro"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
     </div>
-
-    <div class="site-header-actions">
-      <button class="header-user" id="headerUser" type="button" hidden></button>
-      <a class="mobile-header-action notification-button" id="mobileNotificationButton" href="#/notifications" data-notification-button
-        aria-label="Notificações" title="Notificações" hidden>
-        <img src="https://api.iconify.design/lucide/bell.svg?color=%2300365B" alt="">
-        <span class="notification-badge" data-notification-nav-badge hidden>0</span>
-      </a>
-      <a class="mobile-header-action notification-button" id="mobileChatButton" href="#/chat" data-chat-button
-        aria-label="Mensagens" title="Mensagens" hidden>
-        <img src="https://api.iconify.design/lucide/message-square.svg?color=%2300365B" alt="">
-        <span class="notification-badge" data-chat-nav-badge hidden>0</span>
-      </a>
-      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Alternar modo claro e escuro">
-        <span class="theme-toggle-icon" aria-hidden="true">
-          <img src="https://api.iconify.design/lucide/sun.svg?color=%2300365B" alt="">
-        </span>
-      </button>
-      <button class="text-button" id="logoutButton" type="button" hidden>Sair</button>
-      <button class="mobile-menu-button" id="mobileMenuButton" type="button" aria-label="Abrir menu" aria-expanded="false" hidden>
-        <img src="https://api.iconify.design/lucide/menu.svg?color=%2300365B" alt="">
-      </button>
-    </div>
-
-    <nav class="mobile-menu" id="mobileMenu" hidden>
-      <button type="button" data-mobile-route="#/">Visão geral</button>
-      <button type="button" data-mobile-route="#/courses">Meus cursos</button>
-      <button type="button" data-mobile-route="#/lessons">Aulas e módulos</button>
-      <button type="button" data-mobile-route="#/submissions">Submissões</button>
-      <button type="button" data-mobile-route="#/grades">Notas e feedback</button>
-      <button type="button" data-mobile-route="#/certifications">Certificações</button>
-      <button type="button" data-mobile-route="#/profile">Perfil</button>
-      <button type="button" id="mobileThemeButton">Tema</button>
-      <button type="button" class="mobile-menu-logout" id="mobileLogoutButton">Sair</button>
-    </nav>
   </header>
 
-  <main id="app" class="page-shell">
-    <section class="auth-layout">
-      <div class="auth-panel">
-        <div class="auth-brand-row">
-          <span class="brand-mark">LSS</span>
-          <div>
-            <p class="eyebrow">LMTWEBNAIRS Summer School</p>
-            <h1 class="auth-title">A carregar plataforma</h1>
+  <main id="conteudo">
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="home-container home-hero-grid">
+        <div class="home-hero-main">
+          <h1 id="home-title">Encontre o curso certo entre várias instituições</h1>
+          <p>Compare modalidade, duração, datas e condições antes de escolher.</p>
+          <form class="hero-search" action="/explorar" method="get" role="search">
+            <label for="heroQuery">O que quer aprender?<input id="heroQuery" name="q" type="search" maxlength="100" placeholder="Ex.: logística, inglês, Excel"></label>
+            <label for="heroModality">Como quer estudar<select id="heroModality" name="modality"><option value="">Qualquer modalidade</option><option value="Online">Online</option><option value="Presencial">Presencial</option><option value="Híbrido">Híbrido</option></select></label>
+            <label for="heroDate">Quando<select id="heroDate" name="startMonth"><option value="">Qualquer data</option></select></label>
+            <button type="submit">Pesquisar cursos</button>
+          </form>
+          <div class="hero-quick-links" aria-label="Pesquisas rápidas">
+            <a id="thisMonthLink" href="/explorar">Começam este mês</a>
+            <a href="/explorar?modality=Online">Totalmente online</a>
+            <a href="/explorar?maxHours=20">Até 20 horas</a>
+            <a href="/explorar?accessType=FREE">Inscrição gratuita</a>
           </div>
         </div>
-        <p class="auth-description">Estamos a preparar o painel.</p>
+        <div class="home-paths" aria-label="Escolha por onde começar">
+          <a class="path-card path-start" href="/explorar"><div class="path-art path-art-grid" aria-hidden="true"></div><span class="path-label"><strong>Começar do zero</strong><small>Sem pré-requisitos</small></span></a>
+          <a class="path-card path-certificate" href="/explorar"><div class="path-art path-art-wave" aria-hidden="true"><svg viewBox="0 0 400 200"><path d="M0 110h90l28-70 42 130 40-90 28 30h172"/></svg></div><span class="path-label"><strong>Obter um certificado</strong><small>Com código verificável</small></span></a>
+          <a class="path-card path-skill" href="/explorar"><div class="path-art path-art-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><span class="path-label"><strong>Atualizar uma competência</strong><small>Cursos curtos, até 20 horas, para usar já no trabalho</small></span></a>
+        </div>
       </div>
     </section>
+
+    <section id="areas" class="areas-section" aria-labelledby="areas-title"><div class="home-container">
+      <h2 id="areas-title">Que área lhe interessa?</h2>
+      <div class="area-chips" aria-label="Áreas de formação">
+        <a href="/explorar?area=Log%C3%ADstica"><i class="area-dot logistics" aria-hidden="true"></i>Logística <span data-area-count="Logística"></span></a>
+        <a href="/explorar?area=Energia"><i class="area-dot energy" aria-hidden="true"></i>Energia <span data-area-count="Energia"></span></a>
+        <a href="/explorar?area=Gest%C3%A3o"><i class="area-dot management" aria-hidden="true"></i>Gestão <span data-area-count="Gestão"></span></a>
+        <a href="/explorar?area=Idiomas"><i class="area-dot languages" aria-hidden="true"></i>Idiomas <span data-area-count="Idiomas"></span></a>
+        <a href="/explorar?area=Tecnologia"><i class="area-dot technology" aria-hidden="true"></i>Tecnologia <span data-area-count="Tecnologia"></span></a>
+        <a href="/explorar?area=Sa%C3%BAde"><i class="area-dot health" aria-hidden="true"></i>Saúde <span data-area-count="Saúde"></span></a>
+      </div>
+    </div></section>
+
+    <section class="featured-section" aria-labelledby="featured-title"><div class="home-container">
+      <div class="section-heading"><h2 id="featured-title">Escolha por onde começar</h2><div class="featured-tabs" role="group" aria-label="Selecionar cursos em destaque"><button type="button" data-feature="soon" aria-pressed="true">Começam em breve</button><button type="button" data-feature="free" aria-pressed="false">Inscrição gratuita</button><button type="button" data-feature="short" aria-pressed="false">Até 20 horas</button></div></div>
+      <div id="featuredState" class="home-state" role="status">A carregar cursos publicados…</div>
+      <div id="featuredCourses" class="featured-grid" hidden></div>
+    </div></section>
+
+    <section id="instituicoes" class="institutions-section" aria-labelledby="institutions-title"><div class="home-container">
+      <div class="section-heading"><div><h2 id="institutions-title">Quem ensina na LMTWEB</h2><p>Cada curso indica sempre a instituição responsável.</p></div><a href="/explorar">Ver cursos</a></div>
+      <div id="institutionState" class="home-state" role="status">A carregar instituições com cursos publicados…</div>
+      <div id="featuredInstitutions" class="institutions-grid" hidden></div>
+    </div></section>
+
+    <section class="institution-cta"><div class="home-container institution-cta-inner"><div><h2>A sua instituição também pode publicar aqui</h2><p>Página própria, cursos no catálogo comum e gestão de turmas e estudantes.</p></div><a class="cta-unavailable" href="/platform#onboarding">Pedir adesão</a></div></section>
   </main>
-  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <footer class="public-footer"><div class="home-container footer-grid"><div><strong>LMTWEB</strong><p>Cursos de várias instituições, num só lugar.</p></div><div><strong>Explorar</strong><a href="/explorar">Todos os cursos</a><a href="#instituicoes">Instituições</a><a href="#areas">Áreas</a></div><div><strong>Conta</strong><a href="/entrar">Entrar</a><a href="/verify">Verificar certificado</a></div></div></footer>
 </body>
 </html>

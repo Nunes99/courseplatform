@@ -2,8 +2,9 @@ import hashlib
 import json
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Header, Path, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..contracts import public_error
@@ -31,6 +32,11 @@ EntrySlug = Annotated[
 ]
 
 
+class FreeEnrollmentRequest(BaseModel):
+    offeringId: str = Field(min_length=1, max_length=128)
+    confirmInstitutionAssociation: bool = False
+
+
 async def _public_editorial_response(request: Request, operation, *args):
     try:
         result = await run_in_threadpool(operation, *args)
@@ -52,12 +58,20 @@ async def _public_editorial_response(request: Request, operation, *args):
     return JSONResponse(result, headers=headers)
 
 
-def _entry_listing(limit, cursor, organization_slug, q, language, modality,
+def _entry_listing(limit, cursor, organization_slug, q, language, modality, area,
+                   access_type, start_month,
                    min_hours, max_hours, sort):
-    if q or language or modality or min_hours is not None or max_hours is not None or sort != "catalog":
+    if (q or language or modality or area or access_type or start_month
+            or min_hours is not None or max_hours is not None or sort != "catalog"):
         return editorial.search_public_entries, (limit, cursor, organization_slug,
-                                                 q, language, modality, min_hours, max_hours, sort)
+                                                 q, language, modality, area, access_type,
+                                                 start_month, min_hours, max_hours, sort)
     return editorial.list_public_entries, (limit, cursor, organization_slug)
+
+
+@router.get("/areas", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
+async def list_public_areas(request: Request):
+    return await _public_editorial_response(request, editorial.public_area_counts)
 
 
 @router.get("/entries", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
@@ -68,11 +82,15 @@ async def list_public_entries(
     q: Annotated[str, Query(max_length=100)] = "",
     language: Annotated[str, Query(max_length=32)] = "",
     modality: Annotated[str, Query(max_length=40)] = "",
+    area: Annotated[str, Query(max_length=40)] = "",
+    access_type: Annotated[str, Query(alias="accessType", max_length=16)] = "",
+    start_month: Annotated[str, Query(alias="startMonth", max_length=7)] = "",
     min_hours: Annotated[float | None, Query(alias="minHours", ge=0, le=10000)] = None,
     max_hours: Annotated[float | None, Query(alias="maxHours", ge=0, le=10000)] = None,
     sort: Literal["catalog", "name", "newest", "relevance"] = "catalog",
 ):
-    operation, args = _entry_listing(limit, cursor, "", q, language, modality,
+    operation, args = _entry_listing(limit, cursor, "", q, language, modality, area,
+                                     access_type, start_month,
                                      min_hours, max_hours, sort)
     return await _public_editorial_response(request, operation, *args)
 
@@ -114,12 +132,16 @@ async def list_institution_entries(
     q: Annotated[str, Query(max_length=100)] = "",
     language: Annotated[str, Query(max_length=32)] = "",
     modality: Annotated[str, Query(max_length=40)] = "",
+    area: Annotated[str, Query(max_length=40)] = "",
+    access_type: Annotated[str, Query(alias="accessType", max_length=16)] = "",
+    start_month: Annotated[str, Query(alias="startMonth", max_length=7)] = "",
     min_hours: Annotated[float | None, Query(alias="minHours", ge=0, le=10000)] = None,
     max_hours: Annotated[float | None, Query(alias="maxHours", ge=0, le=10000)] = None,
     sort: Literal["catalog", "name", "newest", "relevance"] = "catalog",
 ):
     operation, args = _entry_listing(limit, cursor, organization_slug, q, language,
-                                     modality, min_hours, max_hours, sort)
+                                     modality, area, access_type, start_month,
+                                     min_hours, max_hours, sort)
     return await _public_editorial_response(request, operation, *args)
 
 
@@ -127,6 +149,21 @@ async def list_institution_entries(
 async def get_public_entry(request: Request, organization_slug: OrganizationSlug, entry_slug: EntrySlug):
     return await _public_editorial_response(request, editorial.get_public_entry,
                                              organization_slug, entry_slug)
+
+
+@router.post("/institutions/{organization_slug}/entries/{entry_slug}/enroll",
+             response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
+async def enroll_free_entry(organization_slug: OrganizationSlug, entry_slug: EntrySlug,
+                            payload: FreeEnrollmentRequest,
+                            session_token: str = Header(alias="X-Session-Token", min_length=1)):
+    try:
+        result = await run_in_threadpool(editorial.enroll_free_entry, session_token,
+                                         organization_slug, entry_slug, payload.offeringId,
+                                         payload.confirmInstitutionAssociation)
+    except Exception as error:
+        return JSONResponse(public_error(error), status_code=action_error_status(error),
+                            headers={"Cache-Control": "no-store"})
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @router.get(

@@ -13,6 +13,8 @@
   <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
   <link rel="stylesheet" href="/assets/css/explore.css">
   <link rel="stylesheet" href="/assets/css/public-refresh.css">
+  <link rel="stylesheet" href="/assets/css/public-identity.css">
+  <link rel="stylesheet" href="/assets/css/catalog-structure.css">
   <script type="module" src="/explore.js"></script>
 </head>
 <body>
@@ -31,51 +33,48 @@
   </header>
   <main id="conteudo" class="explore-shell catalog-shell">
     <div class="catalog-masthead">
-    <header class="catalog-intro" aria-labelledby="explore-title">
-      <p class="eyebrow">Catálogo LMTWEB</p>
-      <h1 id="explore-title">Cursos para o seu <span>próximo passo</span></h1>
-      <p>Explore formações publicadas pelas instituições. Compare o programa, a modalidade e a duração antes de decidir.</p>
-    </header>
-    <section class="catalog-search" aria-label="Pesquisar no catálogo">
-      <label for="search">Pesquise por curso, tema ou instituição</label>
-      <div class="explore-hero-search-field">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <input id="search" name="q" type="search" form="exploreForm" maxlength="100" placeholder="Ex.: gestão de projetos">
-        <button type="submit" form="exploreForm">Pesquisar</button>
+      <div class="catalog-hero-copy">
+        <header class="catalog-intro" aria-labelledby="explore-title">
+          <p class="eyebrow">Aprender começa por escolher bem</p>
+          <h1 id="explore-title">Cursos para o seu <span>próximo passo</span></h1>
+          <p>Encontre formação publicada por instituições, compare as opções e avance com confiança.</p>
+        </header>
+        <section class="catalog-search" aria-label="Pesquisar no catálogo">
+          <label for="search">Pesquise por curso, tema ou instituição</label>
+          <div class="explore-hero-search-field">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="search" name="q" type="search" form="exploreForm" maxlength="100" placeholder="O que quer aprender?">
+            <button type="submit" form="exploreForm">Pesquisar</button>
+          </div>
+        </section>
       </div>
-    </section>
     </div>
-    <div class="explore-layout">
-      <aside class="explore-filters" aria-labelledby="filters-title">
+    <div class="catalog-discovery">
+      <section class="explore-filters" aria-labelledby="filters-title">
         <div class="explore-filter-heading"><div><p class="eyebrow">Refinar pesquisa</p><h2 id="filters-title">Filtros</h2></div>
           <button id="filtersToggle" class="explore-filter-toggle" type="button" aria-controls="exploreForm" aria-expanded="false">Mostrar filtros</button></div>
         <form id="exploreForm" action="/explorar" method="get">
-          <label for="language">Idioma</label>
-          <select id="language" name="language">
-            <option value="">Todos os idiomas</option>
-            <option value="pt">Português</option>
-            <option value="en">Inglês</option>
-            <option value="fr">Francês</option>
-          </select>
-          <label for="modality">Modalidade</label>
-          <input id="modality" name="modality" type="text" maxlength="40" placeholder="Ex.: online">
+          <label class="filter-field" for="area">Área de formação<select id="area" name="area"><option value="">Todas as áreas</option><option>Logística</option><option>Energia</option><option>Gestão</option><option>Idiomas</option><option>Tecnologia</option><option>Saúde</option></select></label>
+          <label class="filter-field" for="language">Idioma<select id="language" name="language"><option value="">Todos os idiomas</option><option value="pt">Português</option><option value="en">Inglês</option><option value="fr">Francês</option></select></label>
+          <label class="filter-field" for="modality">Modalidade<input id="modality" name="modality" type="text" maxlength="40" placeholder="Ex.: online"></label>
+          <label class="filter-field" for="accessType">Inscrição<select id="accessType" name="accessType"><option value="">Todas as condições</option><option value="FREE">Gratuita</option><option value="PAID">Paga</option><option value="INVITE">Por convite</option></select></label>
+          <label class="filter-field" for="startMonth">Início da turma<select id="startMonth" name="startMonth"><option value="">Qualquer data</option></select></label>
           <div class="explore-hours">
             <div><label for="minHours">Horas mínimas</label><input id="minHours" name="minHours" type="number" min="0" max="10000" step="0.5" inputmode="decimal"></div>
             <div><label for="maxHours">Horas máximas</label><input id="maxHours" name="maxHours" type="number" min="0" max="10000" step="0.5" inputmode="decimal"></div>
           </div>
-          <label for="sort">Ordenar por</label>
-          <select id="sort" name="sort">
-            <option value="catalog">Instituição e curso</option>
-            <option value="relevance">Relevância</option>
-            <option value="name">Nome do curso</option>
-            <option value="newest">Publicação recente</option>
-          </select>
+          <label class="filter-field" for="sort">Ordenar por<select id="sort" name="sort"><option value="catalog">Instituição e curso</option><option value="relevance">Relevância</option><option value="name">Nome do curso</option><option value="newest">Publicação recente</option></select></label>
           <div class="explore-filter-actions">
             <button type="submit">Aplicar filtros</button>
             <a href="/explorar">Limpar</a>
           </div>
         </form>
-      </aside>
+      </section>
+      <div class="explore-layout">
+      <nav class="catalog-areas" aria-label="Áreas de formação">
+        <h2>Áreas de formação</h2>
+        <div id="areaLinks" class="catalog-area-links" aria-live="polite"></div>
+      </nav>
       <section id="resultados" class="explore-results" aria-labelledby="results-title">
         <div class="explore-results-head">
           <div><p class="eyebrow">Explore as opções</p><h2 id="results-title">Cursos publicados</h2></div>
@@ -85,6 +84,7 @@
         <ul id="resultList" class="explore-list" aria-label="Cursos encontrados" hidden></ul>
         <nav id="resultPages" class="explore-pages" aria-label="Páginas de resultados" hidden></nav>
       </section>
+      </div>
     </div>
   </main>
   <footer class="explore-footer"><span>LMTWEB</span><span>O catálogo mostra apenas cursos publicados pelas instituições.</span></footer>

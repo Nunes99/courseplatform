@@ -525,17 +525,29 @@ def admin_save_course_offering_action(payload: dict[str, Any], *, runtime: Enrol
     organization_id = admin_organization_id(admin)
     offering_id = str_value(payload.get("offeringId")) or generate_id("COFF")
     lead_admin_id = str_value(payload.get("leadAdminId")) or None
-    rules = payload.get("rules") if isinstance(payload.get("rules"), dict) else {}
     with connection() as conn:
         require_course(conn, organization_id, payload["courseId"])
         existing = conn.execute(
-            "select offering_id from courseplatform.course_offerings where offering_id = %s",
+            "select calendar_json, rules_json from courseplatform.course_offerings where offering_id = %s",
             (offering_id,),
         ).fetchone()
         if existing:
             existing = require_offering(conn, organization_id, offering_id, for_update=True)
         if lead_admin_id:
             require_staff_member(conn, organization_id, lead_admin_id)
+        rules = dict((existing or {}).get("rules_json") or {})
+        if isinstance(payload.get("rules"), dict):
+            rules.update(payload["rules"])
+        if "publicEnrollment" in rules and type(rules["publicEnrollment"]) is not bool:
+            raise ApiError("INVALID_OFFERING_RULES", "A matrícula pública deve estar ativa ou inativa.")
+        registration_deadline = rules.get("registrationDeadline")
+        if registration_deadline:
+            deadline = parse_datetime(registration_deadline)
+            if deadline is None:
+                raise ApiError("INVALID_OFFERING_RULES", "O prazo de inscrição é inválido.")
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+            rules["registrationDeadline"] = deadline.isoformat()
         if isinstance(payload.get("calendar"), list):
             calendar = normalize_academic_calendar(
                 payload.get("calendar"),

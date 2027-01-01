@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+from datetime import datetime, timezone
 from typing import Any
 
 from psycopg.errors import UniqueViolation
@@ -17,6 +18,8 @@ from ..security import generate_id
 
 
 EDITORIAL_VERSION = 20261014090000
+PUBLIC_AREAS = {"Logística", "Energia", "Gestão", "Idiomas", "Tecnologia", "Saúde"}
+PUBLIC_ACCESS_TYPES = {"FREE", "PAID", "INVITE"}
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 TRANSITIONS = {
     ("DRAFT", "SUBMIT"): "IN_REVIEW",
@@ -49,8 +52,13 @@ def public_snapshot(
         "description": version.get("description") or "",
         "summary": draft.get("summary") or "",
         "audience": draft.get("audience") or "",
+        "learningOutcomes": draft.get("learningOutcomes") or "",
+        "includedMaterials": draft.get("includedMaterials") or "",
+        "programOverview": draft.get("programOverview") or "",
         "language": draft.get("language") or "pt",
         "modality": draft.get("modality") or "",
+        "area": draft.get("area") or "",
+        "accessType": draft.get("accessType") or "",
         "totalHours": float(version.get("total_hours") or 0),
         "versionNumber": int(version["version_number"]),
     }
@@ -78,6 +86,53 @@ def _decode_public_cursor(cursor: str) -> tuple[str, str]:
         raise ApiError("CATALOG_CURSOR_INVALID", "O cursor do catálogo é inválido.") from error
 
 
+def _with_public_offerings(conn, rows: list[dict[str, Any]], *, include_all: bool = False) -> list[dict[str, Any]]:
+    """Add only the next open cohort to approved public snapshots."""
+    course_ids = list({row.get("course_id") for row in rows if row.get("course_id")})
+    version_ids = list({row.get("course_version_id") for row in rows if row.get("course_version_id")})
+    by_pair: dict[tuple[str, str], dict[str, Any]] = {}
+    all_by_pair: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    if course_ids and version_ids:
+        offerings = conn.execute(
+            """select o.course_id, o.course_version_id, o.offering_id, o.start_date,
+                      o.rules_json,
+                      o.capacity, count(e.enrollment_id) filter
+                      (where e.status <> 'CANCELLED') as enrollment_count
+                 from courseplatform.course_offerings o
+                 left join courseplatform.enrollments e on e.offering_id = o.offering_id
+                where o.course_id = any(%s) and o.course_version_id = any(%s)
+                  and o.status = 'OPEN' and (o.start_date is null or o.start_date >= now())
+                group by o.offering_id
+                order by o.start_date asc nulls last, o.offering_id""",
+            (course_ids, version_ids),
+        ).fetchall()
+        for offering in offerings:
+            pair = offering["course_id"], offering["course_version_id"]
+            capacity = offering.get("capacity")
+            enrolled = int(offering.get("enrollment_count") or 0)
+            public_offering = {
+                "offeringId": offering["offering_id"],
+                "startDate": iso(offering.get("start_date")),
+                "seatsAvailable": max(0, int(capacity) - enrolled) if capacity is not None else None,
+                "registrationDeadline": (offering.get("rules_json") or {}).get("registrationDeadline"),
+                "publicEnrollment": (offering.get("rules_json") or {}).get("publicEnrollment") is True,
+            }
+            by_pair.setdefault(pair, public_offering)
+            if include_all:
+                all_by_pair.setdefault(pair, [])
+                if len(all_by_pair[pair]) < 20:
+                    all_by_pair[pair].append(public_offering)
+    result = []
+    for row in rows:
+        entry = dict(row["published_snapshot_json"])
+        pair = row.get("course_id"), row.get("course_version_id")
+        entry["nextOffering"] = by_pair.get(pair)
+        if include_all:
+            entry["openOfferings"] = all_by_pair.get(pair, [])
+        result.append(entry)
+    return result
+
+
 def list_public_entries(limit: int = 24, cursor: str = "", organization_slug: str = "") -> dict[str, Any]:
     after_organization, after_entry = _decode_public_cursor(cursor)
     if organization_slug:
@@ -88,7 +143,7 @@ def list_public_entries(limit: int = 24, cursor: str = "", organization_slug: st
         _require_schema(conn)
         rows = conn.execute(
             """select o.slug as organization_slug, e.slug as entry_slug,
-                      e.published_snapshot_json
+                      e.course_id, e.course_version_id, e.published_snapshot_json
                  from courseplatform.catalog_entries e
                  join courseplatform.organizations o on o.organization_id = e.organization_id
                 where e.status = 'PUBLISHED' and e.published_snapshot_json is not null
@@ -98,30 +153,54 @@ def list_public_entries(limit: int = 24, cursor: str = "", organization_slug: st
                 order by o.slug, e.slug limit %s""",
             (organization_slug, organization_slug, after_organization, after_entry, limit + 1),
         ).fetchall()
-    visible = rows[:limit]
+        visible = rows[:limit]
+        entries = _with_public_offerings(conn, visible)
     return success({
-        "entries": [row["published_snapshot_json"] for row in visible],
+        "entries": entries,
         "nextCursor": (_public_cursor(visible[-1]["organization_slug"], visible[-1]["entry_slug"])
                        if len(rows) > limit else None),
     })
 
 
+def public_area_counts() -> dict[str, Any]:
+    with connection() as conn:
+        _require_schema(conn)
+        rows = conn.execute(
+            """select e.published_snapshot_json->>'area' as area, count(*) as total
+                 from courseplatform.catalog_entries e
+                 join courseplatform.organizations o on o.organization_id = e.organization_id
+                where e.status = 'PUBLISHED' and e.published_snapshot_json is not null
+                  and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'
+                group by e.published_snapshot_json->>'area'"""
+        ).fetchall()
+    return success({"counts": {row["area"]: int(row["total"])
+                               for row in rows if row.get("area") in PUBLIC_AREAS},
+                    "total": sum(int(row["total"]) for row in rows)})
+
+
 def search_public_entries(limit: int = 24, cursor: str = "", organization_slug: str = "",
-                          query: str = "", language: str = "", modality: str = "",
+                          query: str = "", language: str = "", modality: str = "", area: str = "",
+                          access_type: str = "", start_month: str = "",
                           min_hours: float | None = None, max_hours: float | None = None,
                           sort: str = "catalog") -> dict[str, Any]:
     """Search only the approved publication snapshot, never academic course data."""
     if not 1 <= limit <= 100 or sort not in {"catalog", "name", "newest", "relevance"}:
         raise ApiError("CATALOG_FILTER_INVALID", "Os filtros do catálogo são inválidos.")
     query, language, modality = query.strip().lower(), language.strip().lower(), modality.strip().lower()
+    area = area.strip()
+    access_type, start_month = access_type.strip(), start_month.strip()
     if (len(query) > 100 or len(language) > 32 or len(modality) > 40
+            or (area and area not in PUBLIC_AREAS)
+            or (access_type and access_type not in PUBLIC_ACCESS_TYPES)
+            or (start_month and not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", start_month))
             or any(value is not None and (not math.isfinite(value) or value < 0 or value > 10000)
                    for value in (min_hours, max_hours))
             or (min_hours is not None and max_hours is not None and min_hours > max_hours)):
         raise ApiError("CATALOG_FILTER_INVALID", "Os filtros do catálogo são inválidos.")
     if organization_slug:
         organization_slug = _validate_slug(organization_slug)
-    scope = [organization_slug, query, language, modality, min_hours, max_hours, sort]
+    scope = [organization_slug, query, language, modality, area, access_type,
+             start_month, min_hours, max_hours, sort]
     signature = hashlib.sha256(json.dumps(scope, separators=(",", ":")).encode()).hexdigest()[:16]
     after = None
     if cursor:
@@ -157,7 +236,8 @@ def search_public_entries(limit: int = 24, cursor: str = "", organization_slug: 
     predicate = (f"where ({fields[sort]}) {direction} ({', '.join(['%s'] * len(after_values))})"
                  if after else "")
     sql = f"""with filters as (select %s::text as q), visible as (
-      select o.slug as organization_slug, e.slug as entry_slug, e.published_snapshot_json,
+      select o.slug as organization_slug, e.slug as entry_slug, e.course_id,
+             e.course_version_id, e.published_snapshot_json,
              e.published_at, {title} as title_sort, {rank} as relevance_score
         from courseplatform.catalog_entries e
         join courseplatform.organizations o on o.organization_id = e.organization_id
@@ -172,18 +252,31 @@ def search_public_entries(limit: int = 24, cursor: str = "", organization_slug: 
              coalesce(e.published_snapshot_json->>'organizationName', ''))) > 0)
          and (%s = '' or lower(coalesce(e.published_snapshot_json->>'language', '')) = %s)
          and (%s = '' or lower(coalesce(e.published_snapshot_json->>'modality', '')) = %s)
+         and (%s = '' or coalesce(e.published_snapshot_json->>'area', '') = %s)
+         and (%s = '' or coalesce(e.published_snapshot_json->>'accessType', '') = %s)
+         and (%s = '' or exists (
+           select 1 from courseplatform.course_offerings offering
+            where offering.course_id = e.course_id
+              and offering.course_version_id = e.course_version_id
+              and offering.status = 'OPEN'
+              and offering.start_date >= now()
+              and to_char(offering.start_date at time zone 'UTC', 'YYYY-MM') = %s
+         ))
          and (%s::numeric is null or (e.published_snapshot_json->>'totalHours')::numeric >= %s)
          and (%s::numeric is null or (e.published_snapshot_json->>'totalHours')::numeric <= %s)
-    ) select organization_slug, entry_slug, published_snapshot_json, published_at,
+    ) select organization_slug, entry_slug, course_id, course_version_id,
+             published_snapshot_json, published_at,
              title_sort, relevance_score from visible {predicate}
       order by {order} limit %s"""
     params = [query, organization_slug, organization_slug, query, language, language,
-              modality, modality, min_hours, min_hours, max_hours, max_hours,
+              modality, modality, area, area, access_type, access_type,
+              start_month, start_month, min_hours, min_hours, max_hours, max_hours,
               *after_values, limit + 1]
     with connection() as conn:
         _require_schema(conn)
         rows = conn.execute(sql, params).fetchall()
-    visible = rows[:limit]
+        visible = rows[:limit]
+        entries = _with_public_offerings(conn, visible)
     next_cursor = None
     if len(rows) > limit:
         last = visible[-1]
@@ -193,7 +286,7 @@ def search_public_entries(limit: int = 24, cursor: str = "", organization_slug: 
         raw = json.dumps([signature, key, last["organization_slug"], last["entry_slug"]],
                          separators=(",", ":")).encode()
         next_cursor = base64.urlsafe_b64encode(raw).decode().rstrip("=")
-    return success({"entries": [row["published_snapshot_json"] for row in visible],
+    return success({"entries": entries,
                     "nextCursor": next_cursor})
 
 
@@ -203,7 +296,7 @@ def get_public_entry(organization_slug: str, entry_slug: str) -> dict[str, Any]:
     with connection() as conn:
         _require_schema(conn)
         row = conn.execute(
-            """select e.published_snapshot_json
+            """select e.course_id, e.course_version_id, e.published_snapshot_json
                  from courseplatform.catalog_entries e
                  join courseplatform.organizations o on o.organization_id = e.organization_id
                 where o.slug = %s and e.slug = %s and e.status = 'PUBLISHED'
@@ -212,7 +305,7 @@ def get_public_entry(organization_slug: str, entry_slug: str) -> dict[str, Any]:
             (organization_slug, entry_slug),
         ).fetchone()
         if row:
-            return success({"entry": row["published_snapshot_json"]})
+            return success({"entry": _with_public_offerings(conn, [row], include_all=True)[0]})
         redirected = conn.execute(
             """select e.slug
                  from courseplatform.catalog_slug_redirects r
@@ -229,6 +322,100 @@ def get_public_entry(organization_slug: str, entry_slug: str) -> dict[str, Any]:
     raise ApiError("CATALOG_ENTRY_NOT_FOUND", "Curso não encontrado no catálogo público.")
 
 
+def enroll_free_entry(token: str, organization_slug: str, entry_slug: str,
+                      offering_id: str, confirm_association: bool = False) -> dict[str, Any]:
+    """Enroll a verified student in a published free course and an opted-in open cohort."""
+    from .. import actions
+
+    organization_slug = _validate_slug(organization_slug)
+    entry_slug = _validate_slug(entry_slug)
+    if not offering_id or len(offering_id) > 128:
+        raise ApiError("OFFERING_NOT_FOUND", "Selecione uma turma válida.")
+    with connection() as conn:
+        _require_schema(conn)
+        session, student = actions.student_context_with_conn(conn, {"sessionToken": token})
+        if not student.get("email_verified_at"):
+            raise ApiError("STUDENT_NOT_VERIFIED", "Confirme o email antes de se matricular.")
+        entry = conn.execute(
+            """select e.course_id, e.course_version_id, e.published_snapshot_json,
+                      o.organization_id
+                 from courseplatform.catalog_entries e
+                 join courseplatform.organizations o on o.organization_id = e.organization_id
+                where o.slug = %s and e.slug = %s and e.status = 'PUBLISHED'
+                  and e.published_snapshot_json is not null
+                  and o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED'""",
+            (organization_slug, entry_slug),
+        ).fetchone()
+        if not entry:
+            raise ApiError("CATALOG_ENTRY_NOT_FOUND", "Curso não encontrado no catálogo público.")
+        if session["organization_id"] != entry["organization_id"]:
+            if not confirm_association:
+                raise ApiError("ORGANIZATION_ASSOCIATION_CONFIRMATION_REQUIRED",
+                               "Confirme a associação à instituição deste curso.")
+            membership = conn.execute(
+                """select membership_id, status from courseplatform.organization_memberships
+                    where organization_id = %s and student_id = %s
+                      and membership_role = 'STUDENT' for update""",
+                (entry["organization_id"], student["student_id"]),
+            ).fetchone()
+            if membership and membership["status"] != "ACTIVE":
+                raise ApiError("ORGANIZATION_ACCESS_DENIED", "A sua associação a esta instituição não está ativa.")
+            if not membership:
+                conn.execute(
+                    """insert into courseplatform.organization_memberships
+                         (membership_id, organization_id, student_id, membership_role, status)
+                       values (%s, %s, %s, 'STUDENT', 'ACTIVE') on conflict do nothing""",
+                    (generate_id("MEM"), entry["organization_id"], student["student_id"]),
+                )
+                membership = conn.execute(
+                    """select status from courseplatform.organization_memberships
+                        where organization_id = %s and student_id = %s
+                          and membership_role = 'STUDENT'""",
+                    (entry["organization_id"], student["student_id"]),
+                ).fetchone()
+                if not membership or membership["status"] != "ACTIVE":
+                    raise ApiError("ORGANIZATION_ACCESS_DENIED", "Não foi possível associar a conta a esta instituição.")
+        if entry["published_snapshot_json"].get("accessType") != "FREE":
+            raise ApiError("PUBLIC_ENROLLMENT_UNAVAILABLE", "Este curso não tem matrícula gratuita aberta.")
+        offering = conn.execute(
+            """select * from courseplatform.course_offerings
+                where offering_id = %s and course_id = %s and course_version_id = %s
+                  and status = 'OPEN' and (start_date is null or start_date >= now())
+                for update""",
+            (offering_id, entry["course_id"], entry["course_version_id"]),
+        ).fetchone()
+        if not offering or (offering.get("rules_json") or {}).get("publicEnrollment") is not True:
+            raise ApiError("PUBLIC_ENROLLMENT_UNAVAILABLE", "A matrícula pública não está aberta nesta turma.")
+        deadline = (offering.get("rules_json") or {}).get("registrationDeadline")
+        if deadline:
+            try:
+                expires = datetime.fromisoformat(str(deadline).replace("Z", "+00:00"))
+                if expires.tzinfo is None:
+                    expires = expires.replace(tzinfo=timezone.utc)
+            except ValueError as error:
+                raise ApiError("PUBLIC_ENROLLMENT_UNAVAILABLE", "O prazo desta turma é inválido.") from error
+            if datetime.now(timezone.utc) > expires:
+                raise ApiError("PUBLIC_ENROLLMENT_CLOSED", "O prazo de inscrição desta turma terminou.")
+        existing = conn.execute(
+            """select status from courseplatform.enrollments
+                where student_id = %s and offering_id = %s""",
+            (student["student_id"], offering_id),
+        ).fetchone()
+        if existing and existing["status"] == "CANCELLED":
+            raise ApiError("PUBLIC_ENROLLMENT_UNAVAILABLE", "Esta matrícula foi cancelada. Contacte a instituição.")
+        enrollment = actions.ensure_offering_enrollment_with_conn(conn, student["student_id"], offering)
+        audit_scope = actions._AUDIT_ORGANIZATION_ID.set(str(entry["organization_id"]))
+        try:
+            actions.audit(conn, "STUDENT", student["student_id"], "PUBLIC_COURSE_ENROLLED",
+                          "ENROLLMENT", enrollment["enrollment_id"],
+                          {"organizationId": entry["organization_id"], "offeringId": offering_id})
+        finally:
+            actions._AUDIT_ORGANIZATION_ID.reset(audit_scope)
+        conn.commit()
+    return success({"enrollment": actions.public_enrollment(enrollment),
+                    "organizationId": entry["organization_id"]})
+
+
 def _validate_slug(value: str) -> str:
     slug = value.strip().lower()
     if not 3 <= len(slug) <= 80 or not SLUG_PATTERN.fullmatch(slug):
@@ -237,8 +424,15 @@ def _validate_slug(value: str) -> str:
 
 
 def _draft(payload: dict[str, Any]) -> dict[str, str]:
+    area = str(payload.get("area") or "").strip()
+    if area and area not in PUBLIC_AREAS:
+        raise ApiError("CATALOG_AREA_INVALID", "Selecione uma área de formação válida.")
+    access_type = str(payload.get("accessType") or "").strip()
+    if access_type and access_type not in PUBLIC_ACCESS_TYPES:
+        raise ApiError("CATALOG_ACCESS_INVALID", "Selecione uma condição de inscrição válida.")
     return {key: str(payload.get(key) or "").strip()
-            for key in ("summary", "audience", "language", "modality") if key in payload}
+            for key in ("summary", "audience", "language", "modality", "area", "accessType",
+                        "learningOutcomes", "includedMaterials", "programOverview") if key in payload}
 
 
 def _view(row: dict[str, Any]) -> dict[str, Any]:

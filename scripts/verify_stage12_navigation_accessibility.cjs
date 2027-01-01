@@ -555,7 +555,7 @@ async function main() {
 
     const studentPage = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'pt-PT' });
     const studentFailures = await serveFrontend(studentPage);
-    await studentPage.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
+    await studentPage.goto(`${base}/entrar.html`, { waitUntil: 'domcontentloaded' });
     await studentPage.waitForFunction(() => Boolean(window.__stage12OpenStudentLogin));
     await studentPage.evaluate(() => window.__stage12OpenStudentLogin());
     await studentPage.getByRole('heading', { name: 'Área do estudante' }).waitFor();

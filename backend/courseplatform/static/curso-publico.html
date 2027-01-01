@@ -11,6 +11,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/css/explore.css">
   <link rel="stylesheet" href="/assets/css/public-refresh.css">
+  <link rel="stylesheet" href="/assets/css/public-identity.css">
+  <link rel="stylesheet" href="/assets/css/course-structure.css">
   <script>document.documentElement.dataset.theme = localStorage.getItem('lssTheme') || 'light';</script>
   <script type="module" src="/public-course.js"></script>
 </head>
@@ -30,23 +32,47 @@
         <p id="courseSummary" class="public-course-summary" hidden></p>
         <p class="course-provider">Formação de <a id="courseInstitution" href="/explorar"></a></p>
       </header>
+      <nav class="course-tabs" aria-label="Conteúdo do curso">
+        <a href="#courseLearningSection" data-section-link="courseLearningSection">O que vai aprender</a>
+        <a href="#courseProgramSection" data-section-link="courseProgramSection">Programa</a>
+        <a href="#courseOfferingsSection" data-section-link="courseOfferingsSection">Turmas</a>
+        <a href="#courseInstitutionSection" data-section-link="courseInstitutionSection">Instituição</a>
+        <a href="#courseAudienceSection" data-section-link="courseAudienceSection">Para quem é</a>
+      </nav>
       <div class="course-detail-layout">
       <div class="public-course-main">
         <h2 class="course-facts-heading">Informações essenciais</h2>
         <div id="courseFacts" class="public-course-facts" aria-label="Informações do curso"></div>
+        <section id="courseLearningSection" class="public-course-section" hidden>
+          <h2>O que vai aprender</h2><ul id="courseLearningList" class="course-learning-list"></ul>
+        </section>
+        <section id="courseIncludesSection" class="public-course-section" hidden>
+          <h2>Este curso inclui</h2><ul id="courseIncludesList" class="course-includes-list"></ul>
+        </section>
         <section id="courseDescriptionSection" class="public-course-section" hidden>
           <h2>Sobre o curso</h2><p id="courseDescription"></p>
         </section>
+        <section id="courseProgramSection" class="public-course-section" hidden>
+          <div class="course-program-heading"><h2>Programa</h2><button id="courseProgramExpand" type="button">Abrir todos</button></div>
+          <div id="courseProgramList" class="course-program-list"></div>
+        </section>
+        <section id="courseOfferingsSection" class="public-course-section" hidden>
+          <h2>Turmas</h2><div id="courseOfferings" class="public-offerings"></div>
+          <p id="enrollmentState" role="status" aria-live="polite" hidden></p>
+        </section>
         <section id="courseAudienceSection" class="public-course-section" hidden>
           <h2>Para quem é</h2><p id="courseAudience"></p>
+        </section>
+        <section id="courseInstitutionSection" class="public-course-section">
+          <h2>Instituição</h2><p>Formação publicada por <a id="courseInstitutionAbout" href="/explorar"></a>.</p>
         </section>
       </div>
       <aside class="public-course-aside" aria-labelledby="institution-heading">
         <p class="eyebrow">Próximo passo</p>
         <h2 id="institution-heading">Como participar</h2>
-        <p>Consulte as condições publicadas pela instituição antes de entrar.</p>
-        <a id="courseLogin" class="public-course-cta" href="/">Entrar na plataforma</a>
-        <p class="public-course-note">A inscrição online ainda não está disponível nesta página.</p>
+        <p id="courseParticipation">Consulte as condições publicadas pela instituição antes de entrar.</p>
+        <a id="courseLogin" class="public-course-cta" href="/entrar">Entrar na plataforma</a>
+        <p id="courseParticipationNote" class="public-course-note">Consulte as turmas abertas e as condições de inscrição.</p>
       </aside>
       </div>
     </article>

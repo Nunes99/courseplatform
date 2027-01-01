@@ -13,6 +13,8 @@ local-secrets/
 tmp/ui/certificate-layout/
 tmp/ui/submission-retry/
 tmp/ui/participation-policy/
+tmp/ui/new-identity/
+tmp/ui/platform-onboarding/
 tmp/ui/preview-server*.log
 tmp/pdfs/professional-layout.png
 

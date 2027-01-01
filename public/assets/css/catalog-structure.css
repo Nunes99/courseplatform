@@ -1,0 +1,147 @@
+/* Category-first catalogue layout from the supplied public-page design. */
+.catalog-shell { max-width: 1288px; padding-top: 20px; }
+.catalog-discovery { padding: 28px 0 64px; }
+.catalog-category-mode { background: linear-gradient(128deg, #d5e7f7 0%, #e8f4fa 56%, #d2e0f2 100%); }
+.catalog-category-mode .catalog-masthead { margin-bottom: 0; }
+.catalog-category-mode .catalog-hero-copy { min-height: 232px; padding: 36px 44px; border-radius: 12px; }
+.catalog-category-mode .catalog-intro { padding-bottom: 16px; }
+.catalog-category-mode .catalog-intro h1 { font-size: clamp(30px, 3.3vw, 42px); }
+.catalog-category-mode .explore-hero-search-field { min-height: 52px; }
+.catalog-category-mode .explore-hero-search-field button { min-height: 44px; }
+.catalog-discovery .explore-filters { position: static; margin: 0 0 24px; padding: 16px 20px; border: 1px solid rgba(0, 54, 91, .16); border-radius: 8px; background: rgba(255,255,255,.72); box-shadow: none; }
+.catalog-discovery .explore-filter-heading { margin: 0; }
+.catalog-discovery .explore-filter-heading .eyebrow { display: none; }
+.catalog-discovery .explore-filter-heading h2 { margin: 0; font-size: 15px; }
+.catalog-discovery .explore-filter-toggle { display: inline-flex; min-height: 36px; align-items: center; padding: 4px 8px; }
+.catalog-discovery .explore-filters.has-js form { display: none; }
+.catalog-discovery .explore-filters.has-js.is-open form { display: grid; margin-top: 16px; }
+.catalog-discovery .explore-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; align-items: start; }
+.catalog-areas { position: sticky; top: 96px; padding: 0; }
+.catalog-areas h2 { margin: 0 0 12px 14px; color: var(--text); font-size: 16px; }
+.catalog-area-links { display: grid; gap: 3px; }
+.catalog-area-links a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 45px; padding: 8px 14px; border-radius: 8px; color: var(--text); font-size: 15px; text-decoration: none; }
+.catalog-area-links a:hover, .catalog-area-links a[aria-current="page"] { background: rgba(255,255,255,.42); }
+.catalog-area-links a[aria-current="page"] { font-weight: 700; }
+.catalog-area-links a span:last-child:not(:first-child) { color: var(--muted); font-weight: 400; }
+.catalog-discovery .explore-results-head { align-items: baseline; margin-bottom: 20px; padding: 0; border: 0; }
+.catalog-discovery .explore-results-head .eyebrow { display: none; }
+.catalog-discovery .explore-results-head h2 { font-size: 27px; }
+.catalog-discovery #resultCount { color: var(--muted); }
+.catalog-category-mode #resultCount { font-size: 12px; }
+.catalog-group { margin: 0 0 42px; }
+.catalog-group-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.catalog-group-heading h3 { margin: 0; font-size: 28px; line-height: 1.2; }
+.catalog-group-heading a { flex: none; color: #07599d; font-size: 14px; font-weight: 700; text-decoration: none; }
+.catalog-group-heading a:hover { text-decoration: underline; }
+.catalog-group-cards, .catalog-category-mode .explore-list:not(:has(.catalog-group)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
+.catalog-category-mode .explore-list:has(.catalog-group) { display: block; }
+.catalog-category-mode .explore-entry { display: flex; flex-direction: column; gap: 0; min-height: 353px; overflow: hidden; padding: 0; border: 1px solid rgba(255,255,255,.9); border-radius: 12px; background: rgba(249,252,254,.88); box-shadow: 0 12px 24px rgba(0,45,75,.055); }
+.catalog-category-mode .explore-entry:hover, .catalog-category-mode .explore-entry:focus-within { border-color: #9abbd2; background: #fff; box-shadow: 0 14px 28px rgba(0,45,75,.09); }
+.catalog-category-mode .explore-entry-art { display: block; flex: none; height: 168px; min-height: 168px; overflow: visible; border-radius: 0; background: #0c5a89; }
+.catalog-category-mode .explore-entry[data-area="Gestão"] .explore-entry-art { background: #25513c; }
+.catalog-category-mode .explore-entry[data-area="Energia"] .explore-entry-art { background: #894013; }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art { background: #54336f; }
+.catalog-category-mode .explore-entry[data-area="Tecnologia"] .explore-entry-art { background: #1a4765; }
+.catalog-category-mode .explore-entry[data-area="Saúde"] .explore-entry-art { background: #095862; }
+.catalog-category-mode .explore-entry-art::before { width: 160px; height: 160px; top: 18px; right: 12px; border: 18px solid rgba(145,207,250,.46); border-radius: 0; transform: skewX(-24deg); }
+.catalog-category-mode .explore-entry-art::after { width: 150px; height: 110px; right: 70px; bottom: 0; border: 0; border-radius: 0; background: repeating-linear-gradient(90deg, transparent 0 18px, rgba(145,207,250,.5) 18px 34px); }
+.catalog-category-mode .explore-entry[data-area="Gestão"] .explore-entry-art::before { width: 120px; height: 120px; top: 30px; right: 38px; border: 24px solid rgba(165,223,191,.58); border-radius: 50%; transform: none; }
+.catalog-category-mode .explore-entry[data-area="Gestão"] .explore-entry-art::after { background: repeating-linear-gradient(90deg, transparent 0 24px, rgba(165,223,191,.48) 24px 42px); }
+.catalog-category-mode .explore-entry[data-area="Energia"] .explore-entry-art::before { border-radius: 50%; transform: none; }
+.catalog-category-mode .explore-entry[data-area="Saúde"] .explore-entry-art::after { width: 190px; height: 100px; right: 14px; bottom: 30px; background: none; border-bottom: 8px solid rgba(167,240,240,.74); transform: skewY(-20deg); }
+.catalog-category-mode .explore-entry-art > span { display: none; }
+.catalog-category-mode .explore-art-area { top: 12px; left: 12px; }
+.catalog-category-mode .explore-provider-mark { position: absolute; z-index: 2; left: 14px; bottom: -19px; width: 42px; height: 42px; border: 3px solid #fff; border-radius: 9px; }
+.catalog-category-mode .explore-entry-main { display: flex; flex: 1; flex-direction: column; padding: 28px 16px 16px; }
+.catalog-category-mode .explore-institution { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.catalog-category-mode .explore-entry h3 { margin: 0 0 6px; font-size: 17px; line-height: 1.25; }
+.catalog-category-mode .explore-meta { color: var(--muted); font-size: 13px; }
+.catalog-category-mode .explore-summary, .catalog-category-mode .explore-entry-side { display: none; }
+.catalog-card-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(0,54,91,.16); }
+.catalog-card-facts > div { min-width: 0; }
+.catalog-card-facts span { display: block; color: var(--muted); font-size: 12px; }
+.catalog-card-facts p { margin: 2px 0 0; color: var(--text); font-size: 13px; font-weight: 700; }
+.catalog-card-facts .explore-cohort { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-discovery .explore-list.is-search-results .explore-entry { grid-template-columns: minmax(220px, 320px) minmax(0, 1fr) minmax(170px, 220px); }
+:root[data-theme="dark"] .catalog-category-mode { background: linear-gradient(128deg, #09283b, #13364b); }
+:root[data-theme="dark"] .catalog-discovery .explore-filters { background: rgba(20,54,74,.86); }
+:root[data-theme="dark"] .catalog-area-links a:hover, :root[data-theme="dark"] .catalog-area-links a[aria-current="page"] { background: rgba(255,255,255,.1); }
+:root[data-theme="dark"] .catalog-category-mode .explore-entry { background: #12354a; border-color: #426073; }
+:root[data-theme="dark"] .catalog-category-mode .explore-entry:hover { background: #19415a; }
+:root[data-theme="dark"] .catalog-group-heading a { color: #82c8ff; }
+@media (max-width: 1050px) {
+  .catalog-discovery .explore-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; }
+  .catalog-group-cards, .catalog-category-mode .explore-list:not(:has(.catalog-group)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-discovery .explore-list.is-search-results .explore-entry { grid-template-columns: minmax(180px, .7fr) minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .catalog-shell { padding-inline: 16px; }
+  .catalog-category-mode .catalog-hero-copy { padding: 28px 20px; }
+  .catalog-discovery { padding-top: 18px; }
+  .catalog-discovery .explore-filters { padding: 8px 12px; }
+  .catalog-discovery .explore-filters.has-js .explore-filter-heading h2 { display: block; }
+  .catalog-discovery .explore-filter-toggle { width: auto !important; }
+  .catalog-discovery .explore-layout { display: block; }
+  .catalog-areas { position: static; margin-bottom: 28px; }
+  .catalog-areas h2 { margin-left: 0; }
+  .catalog-area-links { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
+  .catalog-area-links a { flex: none; min-height: 44px; gap: 8px; padding: 8px 12px; background: rgba(255,255,255,.3); font-size: 14px; }
+  .catalog-discovery .explore-results-head { align-items: start; }
+  .catalog-group-cards, .catalog-category-mode .explore-list:not(:has(.catalog-group)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .catalog-category-mode .explore-entry { min-height: 340px; }
+  .catalog-category-mode .explore-entry-art { height: 130px; min-height: 130px; }
+}
+@media (max-width: 560px) {
+  .catalog-group-heading h3 { font-size: 23px; }
+  .catalog-group-cards, .catalog-category-mode .explore-list:not(:has(.catalog-group)) { grid-template-columns: minmax(0, 1fr); }
+  .catalog-category-mode .explore-entry { min-height: 0; }
+  .catalog-category-mode .explore-entry-art { height: 158px; min-height: 158px; }
+  .catalog-category-mode .explore-entry-main { min-height: 180px; }
+  .catalog-discovery .explore-list.is-search-results .explore-entry { display: block; }
+}
+
+/* Small geometric illustrations are part of the supplied card hierarchy. */
+.catalog-category-mode .explore-entry { position: relative; }
+.catalog-category-mode .explore-entry-art { overflow: hidden; }
+.catalog-category-mode .explore-provider-mark { position: absolute; top: 148px; bottom: auto; }
+.catalog-category-mode .explore-entry-art::before,
+.catalog-category-mode .explore-entry-art::after { display: none; }
+.catalog-category-mode .explore-entry-art > span { display: block; position: absolute; transform: none; border: 0; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="0"] .explore-entry-art > span { bottom: 0; width: 48px; height: 35px; background: #65b6eb; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="0"] .explore-entry-art > span:nth-child(1) { left: 30%; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="0"] .explore-entry-art > span:nth-child(2) { left: 55%; height: 66px; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="0"] .explore-entry-art > span:nth-child(3) { left: 80%; height: 98px; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="1"] .explore-entry-art { background: repeating-linear-gradient(0deg,#234473 0 38px,#72bdf1 38px 44px,#234473 44px 60px); }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="1"] .explore-entry-art > span { top: 40px; width: 24px; height: 40px; background: #72bdf1; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="1"] .explore-entry-art > span:nth-child(1) { left: 35%; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="1"] .explore-entry-art > span:nth-child(2) { left: 55%; top: 67px; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="1"] .explore-entry-art > span:nth-child(3) { left: 75%; top: 24px; }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="2"] .explore-entry-art { background: repeating-linear-gradient(113deg,#13535d 0 34px,#66b8e4 34px 46px,#13535d 46px 62px); }
+.catalog-category-mode .explore-entry[data-area="Logística"][data-art="2"] .explore-entry-art > span { display: none; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="0"] .explore-entry-art { background: #25513c; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="0"] .explore-entry-art > span { bottom: 0; width: 30px; background: #9cdbc0; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="0"] .explore-entry-art > span:nth-child(1) { left: 42%; height: 42px; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="0"] .explore-entry-art > span:nth-child(2) { left: 61%; height: 88px; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="0"] .explore-entry-art > span:nth-child(3) { left: 80%; height: 132px; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="1"] .explore-entry-art { background: #405824; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="1"] .explore-entry-art > span:first-child { top: 22px; right: 24px; width: 125px; height: 125px; border: 24px solid #a2dcbd; border-left-color: #6d946c; border-radius: 50%; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="1"] .explore-entry-art > span:not(:first-child) { display: none; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="2"] .explore-entry-art { background: #205956; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="2"] .explore-entry-art > span { right: 30px; height: 14px; border-radius: 12px; background: #9cddc4; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="2"] .explore-entry-art > span:nth-child(1) { top: 34px; width: 142px; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="2"] .explore-entry-art > span:nth-child(2) { top: 68px; width: 120px; }
+.catalog-category-mode .explore-entry[data-area="Gestão"][data-art="2"] .explore-entry-art > span:nth-child(3) { top: 102px; width: 94px; }
+.catalog-category-mode .explore-entry[data-area="Energia"] .explore-entry-art { background: #864014; }
+.catalog-category-mode .explore-entry[data-area="Energia"] .explore-entry-art > span:first-child { top: 34px; right: 18px; width: 150px; height: 150px; border: 20px solid #ebb17a; border-radius: 50%; box-shadow: 0 0 0 12px rgba(235,177,122,.36); }
+.catalog-category-mode .explore-entry[data-area="Energia"] .explore-entry-art > span:not(:first-child) { display: none; }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art { background: #54336f; }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art > span { top: 38px; width: 102px; height: 102px; border-radius: 50%; background: rgba(215,182,242,.85); }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art > span:nth-child(1) { right: 80px; }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art > span:nth-child(2) { right: 28px; opacity: .55; }
+.catalog-category-mode .explore-entry[data-area="Idiomas"] .explore-entry-art > span:nth-child(3) { display: none; }
+.catalog-category-mode .explore-entry[data-area="Tecnologia"] .explore-entry-art { background: #234a73; }
+.catalog-category-mode .explore-entry[data-area="Saúde"] .explore-entry-art { background: #095862; }
+.catalog-category-mode .explore-entry[data-area="Saúde"] .explore-entry-art > span { display: none; }
+.catalog-category-mode .explore-entry[data-area="Saúde"] .explore-entry-art::after { display: block; width: 160px; height: 90px; right: 30px; bottom: 36px; border: 0; border-radius: 0; background: none; clip-path: polygon(0 53%,25% 53%,40% 5%,58% 100%,72% 45%,80% 53%,100% 53%,100% 62%,78% 62%,72% 58%,58% 100%,40% 25%,28% 62%,0 62%); background-color: #a4efed; }
+@media (max-width: 760px) { .catalog-category-mode .explore-provider-mark { top: 110px; } }
+@media (max-width: 560px) { .catalog-category-mode .explore-provider-mark { top: 138px; } }

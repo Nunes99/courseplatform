@@ -49,7 +49,7 @@ async function main() {
         return route.continue();
       });
       await page.addInitScript(({ base }) => { window.COURSE_PLATFORM_API_URL = `${base}/api/index`; }, { base });
-      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'index.html'}`);
+      await page.goto(`${base}/${panel === 'admin' ? 'admin.html' : 'entrar.html'}`);
       await page.waitForFunction(() => [...document.styleSheets].some((sheet) => {
         if (!sheet.href?.includes('/assets/css/styles.css')) return false;
         try { return sheet.cssRules.length > 0; } catch { return false; }
