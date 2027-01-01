@@ -6,12 +6,14 @@ from decimal import Decimal
 from typing import Any
 
 from ..contracts import ApiError
+from ..organization_scope import require_course, require_course_version, require_lesson
 from ..reviewer_scopes import (
     admin_from_context,
     admin_organization_id,
     require_course_scope,
     reviewer_course_predicate,
 )
+from .institutions import LEGACY_ORGANIZATION_ID, LOGO_SOURCE_SQL, media_config_key, public_logo_url
 
 
 ACTION_BINDINGS = (
@@ -60,7 +62,7 @@ def _public_institution(row: dict[str, Any]) -> dict[str, Any]:
         "displayName": row["display_name"],
         "headline": str(profile.get("headline") or ""),
         "description": str(profile.get("description") or ""),
-        "logoUrl": str(profile.get("logoUrl") or ""),
+        "logoUrl": public_logo_url(row) or str(profile.get("logoUrl") or ""),
         "websiteUrl": str(profile.get("websiteUrl") or ""),
     }
 
@@ -70,9 +72,9 @@ def public_institution_profile_action(payload: dict[str, Any], *, runtime: "Cata
     if not slug:
         raise ApiError("VALIDATION_ERROR", "A instituição não foi informada.")
     organization = runtime.fetch_one(
-        """
-        select slug, display_name, public_profile_json
-        from courseplatform.organizations
+        f"""
+        select o.slug, o.display_name, o.public_profile_json, {LOGO_SOURCE_SQL} as logo_source
+        from courseplatform.organizations o
         where lower(slug) = %s
           and status = 'ACTIVE'
           and public_listing_status = 'PUBLISHED'
@@ -89,9 +91,10 @@ def public_institution_catalog_action(payload: dict[str, Any], *, runtime: "Cata
     if not slug:
         raise ApiError("VALIDATION_ERROR", "A instituição não foi informada.")
     organization = runtime.fetch_one(
-        """
-        select organization_id, slug, display_name, public_profile_json
-        from courseplatform.organizations
+        f"""
+        select o.organization_id, o.slug, o.display_name, o.public_profile_json,
+               {LOGO_SOURCE_SQL} as logo_source
+        from courseplatform.organizations o
         where lower(slug) = %s
           and status = 'ACTIVE'
           and public_listing_status = 'PUBLISHED'
@@ -192,45 +195,56 @@ def public_course_config_action(payload: dict[str, Any], *, runtime: CatalogRunt
                     "lessons": []})
 
 
-def read_media_config_action(course_id: str, *, runtime: CatalogRuntime):
-    fetch_one = runtime.fetch_one
-    get_settings = runtime.get_settings
-    key = f"MEDIA_CONFIG:{course_id or get_settings().default_course_id}"
-    row = fetch_one("select value from courseplatform.settings where key = %s", (key,))
-    if not row:
-        row = fetch_one("select value from courseplatform.settings where key = 'MEDIA_CONFIG'")
-    if not row or not row.get("value"):
-        return {"logoUrl": "", "videos": []}
+def _read_media_config(find_one, course_id: str, organization_id: str) -> dict[str, Any]:
+    """Resolve media inside one institution; only the initial one inherits legacy keys."""
+    if not organization_id:
+        course = find_one(
+            "select organization_id from courseplatform.courses where course_id = %s", (course_id,)
+        )
+        organization_id = str((course or {}).get("organization_id") or LEGACY_ORGANIZATION_ID)
+    keys = [media_config_key(organization_id)]
+    if organization_id == LEGACY_ORGANIZATION_ID:
+        keys += [f"MEDIA_CONFIG:{course_id}", "MEDIA_CONFIG"]
+    row = find_one(
+        """select value from courseplatform.settings where key = any(%s)
+            order by array_position(%s::text[], key) limit 1""",
+        (keys, keys),
+    )
     try:
-        return json.loads(row["value"])
+        media = json.loads((row or {}).get("value") or "{}")
     except json.JSONDecodeError:
-        return {"logoUrl": "", "videos": []}
+        media = {}
+    return {"logoUrl": "", "videos": [], **(media if isinstance(media, dict) else {})}
 
 
-def read_media_config_with_conn_action(conn, course_id: str, *, runtime: CatalogRuntime):
-    get_settings = runtime.get_settings
-    key = f"MEDIA_CONFIG:{course_id or get_settings().default_course_id}"
-    row = conn.execute("select value from courseplatform.settings where key = %s", (key,)).fetchone()
-    if not row:
-        row = conn.execute("select value from courseplatform.settings where key = 'MEDIA_CONFIG'").fetchone()
-    if not row or not row.get("value"):
-        return {"logoUrl": "", "videos": []}
-    try:
-        return json.loads(row["value"])
-    except json.JSONDecodeError:
-        return {"logoUrl": "", "videos": []}
+def read_media_config_action(course_id: str, organization_id: str = "", *, runtime: CatalogRuntime):
+    return _read_media_config(
+        runtime.fetch_one, course_id or runtime.get_settings().default_course_id, organization_id
+    )
 
 
-def persist_media_config_action(conn, media: dict[str, Any], *, runtime: CatalogRuntime):
+def read_media_config_with_conn_action(
+    conn, course_id: str, organization_id: str = "", *, runtime: CatalogRuntime
+):
+    return _read_media_config(
+        lambda query, params: conn.execute(query, params).fetchone(),
+        course_id or runtime.get_settings().default_course_id,
+        organization_id,
+    )
+
+
+def persist_media_config_action(
+    conn, media: dict[str, Any], organization_id: str, *, runtime: CatalogRuntime
+):
     conn.execute(
         """
         insert into courseplatform.settings (key, value, value_type, description, updated_at)
-        values ('MEDIA_CONFIG', %s, 'JSON', 'Logotipo e galeria de vídeos da plataforma.', now())
+        values (%s, %s, 'JSON', 'Logotipo e galeria de vídeos da instituição.', now())
         on conflict (key) do update
         set value = excluded.value, value_type = excluded.value_type,
             description = excluded.description, updated_at = excluded.updated_at
         """,
-        (json.dumps(media),),
+        (media_config_key(organization_id), json.dumps(media)),
     )
 
 
@@ -271,7 +285,7 @@ def student_media_config_action(payload: dict[str, Any], *, runtime: CatalogRunt
         ).fetchone()
         if not course:
             raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
-        media = read_media_config_with_conn(conn, course_id)
+        media = read_media_config_with_conn(conn, course_id, session["organization_id"])
     return success({"mediaConfig": student_visible_media(media, student)})
 
 
@@ -280,7 +294,15 @@ def public_media_config_action(payload: dict[str, Any], *, runtime: CatalogRunti
     read_media_config = runtime.read_media_config
     success = runtime.success
     course_id = payload.get("courseId") or get_settings().default_course_id
-    media = read_media_config(course_id)
+    # The initial institution brands the shared sign-in page; others must be published.
+    hidden = runtime.fetch_one(
+        """select 1 from courseplatform.courses c
+             join courseplatform.organizations o on o.organization_id = c.organization_id
+            where c.course_id = %s and o.organization_id <> %s
+              and not (o.status = 'ACTIVE' and o.public_listing_status = 'PUBLISHED')""",
+        (course_id, LEGACY_ORGANIZATION_ID),
+    )
+    media = {} if hidden else read_media_config(course_id)
     # Branding is public; course media and lesson links require student authentication.
     return success({"mediaConfig": {"logoUrl": media.get("logoUrl") or "", "videos": []}})
 
@@ -292,9 +314,12 @@ def admin_media_config_action(payload: dict[str, Any], *, runtime: CatalogRuntim
     success = runtime.success
     admin = admin_from_context(admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"}))
     course_id = payload.get("courseId") or get_settings().default_course_id
-    with runtime.connection() as conn:
-        require_course_scope(conn, admin, course_id)
-    media = read_media_config(course_id)
+    # Media belongs to the session's institution, which may not own the default course.
+    organization_id = admin_organization_id(admin)
+    if (admin.get("role") or "").upper() == "REVIEWER":
+        with runtime.connection() as conn:
+            require_course_scope(conn, admin, course_id)
+    media = read_media_config(course_id, organization_id)
     return success({"mediaConfig": media})
 
 
@@ -1426,24 +1451,8 @@ def admin_course_structure_action(payload: dict[str, Any], *, runtime: CatalogRu
     admin = admin_from_context(admin_context(payload, {"OWNER", "ADMIN", "REVIEWER"}))
     course_id = payload.get("courseId") or get_settings().default_course_id
     with connection() as conn:
-        if admin.get("role") == "REVIEWER":
-            allowed = conn.execute(
-                """
-                select 1 from courseplatform.reviewer_scopes
-                where admin_id = %s and status = 'ACTIVE'
-                  and (scope_type = 'GLOBAL' or course_id = %s)
-                limit 1
-                """,
-                (admin["admin_id"], course_id),
-            ).fetchone()
-            if not allowed:
-                raise ApiError("REVIEWER_SCOPE_REQUIRED", "Este curso está fora do seu âmbito de revisão.")
-        course = conn.execute(
-            "select * from courseplatform.courses where course_id = %s",
-            (course_id,),
-        ).fetchone()
-        if not course:
-            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
+        course = require_course(conn, admin_organization_id(admin), course_id)
+        require_course_scope(conn, admin, course_id)
         lessons = conn.execute(
             "select * from courseplatform.lessons where course_id = %s order by lesson_number",
             (course_id,),
@@ -1531,12 +1540,7 @@ def admin_create_course_version_action(payload: dict[str, Any], *, runtime: Cata
     require_fields(payload, ["courseId"])
     course_id = str_value(payload.get("courseId"))
     with connection() as conn:
-        course = conn.execute(
-            "select * from courseplatform.courses where course_id = %s for update",
-            (course_id,),
-        ).fetchone()
-        if not course:
-            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
+        course = require_course(conn, admin_organization_id(admin), course_id, for_update=True)
         existing = conn.execute(
             "select * from courseplatform.course_versions where course_id = %s and status = 'DRAFT' for update",
             (course_id,),
@@ -1586,12 +1590,9 @@ def admin_refresh_course_version_draft_action(payload: dict[str, Any], *, runtim
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode ser atualizado pelo editor.")
         previous_snapshot = stored_course_version_snapshot(version)
@@ -1646,12 +1647,9 @@ def admin_edit_course_version_draft_action(payload: dict[str, Any], *, runtime: 
     _, admin = runtime.admin_context(payload, {"OWNER", "ADMIN"})
     runtime.require_fields(payload, ["courseVersionId", "operation", "changes"])
     with runtime.connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode ser editado.")
         expected_updated_at = str(payload.get("expectedUpdatedAt") or "").strip()
@@ -1726,15 +1724,10 @@ def admin_preview_course_version_action(payload: dict[str, Any], *, runtime: Cat
     public_course_version = runtime.public_course_version
     require_fields = runtime.require_fields
     success = runtime.success
-    admin_context(payload, {"OWNER", "ADMIN"})
+    _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(conn, admin_organization_id(admin), payload["courseVersionId"])
         snapshot = stored_course_version_snapshot(version)
     validation = validate_course_version_snapshot(snapshot)
     response = {
@@ -1762,12 +1755,9 @@ def admin_approve_course_version_draft_action(payload: dict[str, Any], *, runtim
         maximum=2000,
     )
     with runtime.connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas um rascunho pode receber aprovação institucional.")
         snapshot = stored_course_version_snapshot(version)
@@ -1844,12 +1834,9 @@ def admin_publish_course_version_action(payload: dict[str, Any], *, runtime: Cat
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["courseVersionId"])
     with connection() as conn:
-        version = conn.execute(
-            "select * from courseplatform.course_versions where course_version_id = %s for update",
-            (payload["courseVersionId"],),
-        ).fetchone()
-        if not version:
-            raise ApiError("COURSE_VERSION_NOT_FOUND", "Versão do curso não encontrada.")
+        version = require_course_version(
+            conn, admin_organization_id(admin), payload["courseVersionId"], for_update=True
+        )
         if version.get("status") != "DRAFT":
             raise ApiError("COURSE_VERSION_NOT_DRAFT", "Apenas uma versão em rascunho pode ser publicada.")
         snapshot = stored_course_version_snapshot(version)
@@ -1908,9 +1895,11 @@ def admin_save_media_config_action(payload: dict[str, Any], *, runtime: CatalogR
         raise ApiError("INVALID_MEDIA_CONFIG", "Configuração de media inválida.")
     media["logoUrl"] = normalize_brand_logo_url(media.get("logoUrl"))
     media.setdefault("videos", [])
+    organization_id = admin_organization_id(admin)
     with connection() as conn:
-        persist_media_config(conn, media)
-        audit(conn, "ADMIN", admin["admin_id"], "MEDIA_CONFIG_SAVED", "SETTING", "MEDIA_CONFIG")
+        persist_media_config(conn, media, organization_id)
+        audit(conn, "ADMIN", admin["admin_id"], "MEDIA_CONFIG_SAVED", "SETTING",
+              media_config_key(organization_id))
         conn.commit()
     return success({"mediaConfig": media})
 
@@ -1927,22 +1916,26 @@ def admin_save_course_action(payload: dict[str, Any], *, runtime: CatalogRuntime
     success = runtime.success
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["title"])
+    organization_id = admin_organization_id(admin)
     course_id = str_value(payload.get("courseId")) or generate_id("COURSE")
     status = str_value(payload.get("status") or "ACTIVE").upper()
     with connection() as conn:
         row = conn.execute(
             """
             insert into courseplatform.courses
-              (course_id, course_code, title, description, total_hours, passing_score, status, created_at, updated_at)
-            values (%s, %s, %s, %s, %s, %s, %s, now(), now())
+              (course_id, organization_id, course_code, title, description, total_hours, passing_score, status,
+               created_at, updated_at)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, now(), now())
             on conflict (course_id) do update
             set course_code = excluded.course_code, title = excluded.title,
                 description = excluded.description, total_hours = excluded.total_hours,
                 passing_score = excluded.passing_score, status = excluded.status, updated_at = now()
+            where courseplatform.courses.organization_id = excluded.organization_id
             returning *
             """,
             (
                 course_id,
+                organization_id,
                 str_value(payload.get("courseCode") or course_id),
                 str_value(payload.get("title")),
                 str_value(payload.get("description")),
@@ -1951,6 +1944,8 @@ def admin_save_course_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 status,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("COURSE_NOT_FOUND", "Curso não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "COURSE_SAVED", "COURSE", course_id)
         conn.commit()
     return success({"course": public_course(row)})
@@ -1999,7 +1994,12 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
     question_limit = int_value(payload.get("questionLimit"))
     if question_limit and not 1 <= question_limit <= 1000:
         raise ApiError("ASSESSMENT_QUESTION_LIMIT_INVALID", "A quantidade de questões deve estar entre 1 e 1000.")
+    organization_id = admin_organization_id(admin)
+    prerequisite_id = str_value(payload.get("prerequisiteLessonId")) or None
     with connection() as conn:
+        require_course(conn, organization_id, payload["courseId"])
+        if prerequisite_id:
+            require_lesson(conn, organization_id, prerequisite_id)
         row = conn.execute(
             """
             insert into courseplatform.lessons
@@ -2027,6 +2027,10 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 assessment_question_limit = excluded.assessment_question_limit,
                 status = excluded.status,
                 updated_at = now()
+            where exists (
+              select 1 from courseplatform.courses owner
+              where owner.course_id = courseplatform.lessons.course_id and owner.organization_id = %s
+            )
             returning *
             """,
             (
@@ -2040,7 +2044,7 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 float_value(payload.get("exerciseMinutes")),
                 float_value(payload.get("individualMinutes")),
                 float_value(payload.get("passingScore"), 60),
-                str_value(payload.get("prerequisiteLessonId")) or None,
+                prerequisite_id,
                 submission_duration,
                 release_mode,
                 show_correct_answers,
@@ -2051,8 +2055,11 @@ def admin_save_lesson_action(payload: dict[str, Any], *, runtime: CatalogRuntime
                 randomization_mode,
                 question_limit or None,
                 status,
+                organization_id,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("LESSON_NOT_FOUND", "Módulo não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "LESSON_SAVED", "LESSON", lesson_id)
         conn.commit()
     return success({"lesson": public_lesson(row)})
@@ -2073,7 +2080,9 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
     _, admin = admin_context(payload, {"OWNER", "ADMIN"})
     require_fields(payload, ["lessonId", "title"])
     content_id = str_value(payload.get("contentId")) or generate_id("CNT")
+    organization_id = admin_organization_id(admin)
     with connection() as conn:
+        require_lesson(conn, organization_id, payload["lessonId"])
         row = conn.execute(
             """
             insert into courseplatform.lesson_content
@@ -2085,6 +2094,11 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
                 section_type = excluded.section_type, title = excluded.title,
                 body_html = excluded.body_html, estimated_minutes = excluded.estimated_minutes,
                 is_required = excluded.is_required, status = excluded.status, updated_at = now()
+            where exists (
+              select 1 from courseplatform.lessons lesson
+              join courseplatform.courses owner on owner.course_id = lesson.course_id
+              where lesson.lesson_id = courseplatform.lesson_content.lesson_id and owner.organization_id = %s
+            )
             returning *
             """,
             (
@@ -2097,8 +2111,11 @@ def admin_save_lesson_content_action(payload: dict[str, Any], *, runtime: Catalo
                 float_value(payload.get("estimatedMinutes")),
                 as_bool(payload.get("isRequired", True)),
                 str_value(payload.get("status") or "ACTIVE").upper(),
+                organization_id,
             ),
         ).fetchone()
+        if not row:
+            raise ApiError("LESSON_CONTENT_NOT_FOUND", "Conteúdo não encontrado.")
         audit(conn, "ADMIN", admin["admin_id"], "LESSON_CONTENT_SAVED", "LESSON_CONTENT", content_id)
         conn.commit()
     return success({"content": public_content(row)})

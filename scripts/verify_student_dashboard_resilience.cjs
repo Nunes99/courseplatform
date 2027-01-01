@@ -145,7 +145,7 @@ async function validateViewport(browser, viewport) {
   await page.getByLabel('Palavra-passe', { exact: true }).fill('synthetic-password');
   await page.getByRole('button', { name: 'Entrar e continuar' }).click();
   try {
-    await page.getByRole('heading', { name: 'Curso de validação' }).waitFor({ timeout: 10000 });
+    await page.getByRole('heading', { name: 'Curso de validação', exact: true }).waitFor({ timeout: 10000 });
   } catch (error) {
     const bodyText = await page.locator('body').innerText();
     throw new Error(`${error.message}\nEstado da página:\n${bodyText}\nErros:\n${failures.join('\n')}`);

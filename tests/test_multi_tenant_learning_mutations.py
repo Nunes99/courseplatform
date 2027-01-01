@@ -2,9 +2,9 @@ import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
 
-from backend.courseplatform import actions
+from backend.courseplatform import actions, organization_scope
 from backend.courseplatform.contracts import ApiError
-from backend.courseplatform.domains import assessments, learning
+from backend.courseplatform.domains import assessments
 from backend.courseplatform.reviewer_scopes import require_attempt_scope
 
 
@@ -116,10 +116,10 @@ class AdministrativeAssessmentTenantMutationTests(unittest.TestCase):
         conn = _RecordingConnection(rows=[{"student_id": "STUDENT-A"}])
 
         with self.assertRaises(ApiError) as raised:
-            learning._require_active_student_memberships(
+            organization_scope.require_active_students(
                 conn,
-                {"STUDENT-A", "STUDENT-B"},
                 "ORG-A",
+                {"STUDENT-A", "STUDENT-B"},
             )
 
         self.assertEqual("STUDENT_ORGANIZATION_MISMATCH", raised.exception.code)

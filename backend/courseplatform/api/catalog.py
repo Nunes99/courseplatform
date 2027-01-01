@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from ..contracts import public_error
-from ..domains import editorial
+from ..domains import editorial, institutions
 from .contracts import (
     CourseCatalogData,
     ERROR_RESPONSES,
@@ -93,6 +93,34 @@ async def list_public_entries(
                                      access_type, start_month,
                                      min_hours, max_hours, sort)
     return await _public_editorial_response(request, operation, *args)
+
+
+@router.get("/institutions", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)
+async def list_public_institutions(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    cursor: Annotated[str, Query(max_length=2048)] = "",
+    q: Annotated[str, Query(max_length=100)] = "",
+):
+    return await _public_editorial_response(
+        request, institutions.list_public_institutions, limit, cursor, q
+    )
+
+
+@router.get("/institutions/{organization_slug}/logo", response_class=Response)
+async def public_institution_logo(request: Request, organization_slug: OrganizationSlug):
+    try:
+        mime_type, content = await run_in_threadpool(institutions.public_logo, organization_slug)
+    except Exception as error:
+        return JSONResponse(public_error(error), status_code=action_error_status(error),
+                            headers={"Cache-Control": "no-store"})
+    etag = '"' + hashlib.sha256(content).hexdigest() + '"'
+    # Revalidate always, so hiding the institution also withdraws its logo.
+    headers = {"Cache-Control": "public, max-age=0, must-revalidate", "ETag": etag,
+               "X-Content-Type-Options": "nosniff"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content, media_type=mime_type, headers=headers)
 
 
 @router.get("/institutions/{organization_slug}/entries", response_model=SuccessEnvelope[dict], responses=ERROR_RESPONSES)

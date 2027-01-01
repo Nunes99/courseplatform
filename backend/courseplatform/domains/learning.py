@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..contracts import ApiError
+from ..organization_scope import require_active_students
 
 
 ACTION_BINDINGS = (
@@ -499,7 +500,7 @@ def student_home_action(payload: dict[str, Any], *, runtime: LearningRuntime):
             selected_enrollment_id,
             organization_id,
         )
-        media = read_media_config_with_conn(conn, selected_course_id)
+        media = read_media_config_with_conn(conn, selected_course_id, organization_id)
     return success({
         "student": public_student(student),
         "courses": courses,
@@ -641,32 +642,6 @@ def get_lesson_action(payload: dict[str, Any], *, runtime: LearningRuntime):
     })
 
 
-def _require_active_student_memberships(
-    conn,
-    student_ids: set[str],
-    organization_id: str,
-) -> None:
-    if not student_ids:
-        return
-    rows = conn.execute(
-        """
-        select student_id
-        from courseplatform.organization_memberships
-        where organization_id = %s
-          and student_id = any(%s)
-          and membership_role = 'STUDENT'
-          and status = 'ACTIVE'
-        """,
-        (organization_id, list(student_ids)),
-    ).fetchall()
-    allowed = {row["student_id"] for row in rows}
-    if allowed != student_ids:
-        raise ApiError(
-            "STUDENT_ORGANIZATION_MISMATCH",
-            "Um ou mais estudantes não pertencem à instituição ativa.",
-        )
-
-
 def admin_set_lesson_access_action(payload: dict[str, Any], *, runtime: LearningRuntime):
     CONTENT_ACCESS_STATUSES = runtime.CONTENT_ACCESS_STATUSES
     admin_context = runtime.admin_context
@@ -722,7 +697,7 @@ def admin_set_lesson_access_action(payload: dict[str, Any], *, runtime: Learning
     updated = 0
     notification_ids: list[str] = []
     with connection() as conn:
-        _require_active_student_memberships(conn, student_ids, organization_id)
+        require_active_students(conn, organization_id, student_ids)
         for student_id in student_ids:
             for lesson_id in lesson_ids:
                 lesson = conn.execute(
@@ -882,7 +857,7 @@ def admin_manage_lesson_progress_action(payload: dict[str, Any], *, runtime: Lea
         if (access_status or evaluation_status) and not student_ids:
             raise ApiError("EMPTY_PROGRESS_TARGET", "Selecione pelo menos uma turma ou estudante.")
 
-        _require_active_student_memberships(conn, student_ids, organization_id)
+        require_active_students(conn, organization_id, student_ids)
 
         if duration_supplied:
             conn.execute(

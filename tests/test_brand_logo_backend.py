@@ -1,6 +1,7 @@
 import base64
 import unittest
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend.courseplatform import actions
@@ -17,8 +18,6 @@ class _Connection:
 
     def execute(self, query, params=()):
         self.queries.append((" ".join(query.split()).lower(), params))
-        if "select 1 from courseplatform.courses" in query.lower():
-            return _Result({"allowed": 1})
         return _Result(None)
 
     def commit(self):
@@ -53,6 +52,35 @@ class BrandLogoBackendTests(unittest.TestCase):
             actions.decode_raster_data_url(invalid, "image/png", actions.BRAND_LOGO_MAX_BYTES)
         self.assertEqual(error.exception.code, "INVALID_FILE_DATA")
 
+    def test_storage_upload_cannot_leave_the_expected_folder(self):
+        settings = SimpleNamespace(
+            supabase_url="https://project.example.test",
+            supabase_storage_bucket="assets",
+            supabase_secret_key="sb_secret_example",  # pragma: allowlist secret
+        )
+        with (
+            patch.object(actions, "get_settings", return_value=settings),
+            patch("urllib.request.urlopen") as urlopen,
+        ):
+            for path in ("../private/logo.png", "ORG/../../private/logo.png", "ORG/./logo.png",
+                         "ORG//logo.png", "ORG/..\\..\\private/logo.png"):
+                with self.subTest(path):
+                    saved, message = actions.upload_raster_asset_to_storage(PNG_BYTES, "image/png", path)
+                    self.assertFalse(saved)
+                    self.assertTrue(message)
+            urlopen.assert_not_called()
+
+            urlopen.return_value.__enter__.return_value.status = 200
+            saved, _ = actions.upload_raster_asset_to_storage(
+                PNG_BYTES, "image/png", "CURSO 1?x=1#y/branding/logo.png"
+            )
+            self.assertTrue(saved)
+            self.assertEqual(
+                "https://project.example.test/storage/v1/object/assets/"
+                "CURSO%201%3Fx%3D1%23y/branding/logo.png",
+                urlopen.call_args.args[0].full_url,
+            )
+
     def test_admin_upload_persists_logo_and_preserves_gallery(self):
         database = _Connection()
 
@@ -85,7 +113,9 @@ class BrandLogoBackendTests(unittest.TestCase):
         self.assertEqual(media["videos"], [{"id": "VID-1"}])
         self.assertTrue(result["data"]["storageSaved"])
         self.assertTrue(database.committed)
-        self.assertTrue(any("insert into courseplatform.settings" in query for query, _ in database.queries))
+        saved = [params for query, params in database.queries
+                 if "insert into courseplatform.settings" in query]
+        self.assertEqual(["MEDIA_CONFIG:ORG:ORG-A"], [params[0] for params in saved])
 
     def test_media_configuration_rejects_active_content_instead_of_an_image(self):
         malicious = "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+PC9zdmc+"

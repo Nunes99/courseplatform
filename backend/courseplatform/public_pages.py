@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .actions import dispatch
 from .contracts import ApiError
-from .domains import editorial
+from .domains import editorial, institutions
 
 
 router = APIRouter(include_in_schema=False)
@@ -86,6 +86,12 @@ def _unavailable(not_found: bool = True) -> HTMLResponse:
 async def explore_page():
     return _page("explorar.html", "Explorar cursos · CoursePlatform",
                  "Explore cursos publicados pelas instituições da plataforma.", "/explorar")
+
+
+@router.get("/instituicoes")
+async def institutions_page():
+    return _page("instituicoes.html", "Instituições · CoursePlatform",
+                 "Conheça as instituições que publicam cursos na plataforma.", "/instituicoes")
 
 
 @router.get("/instituicoes/{organization_slug}")
@@ -180,7 +186,7 @@ async def public_sitemap(request: Request):
     origin = catalog_origin()
     if not origin:
         return Response(status_code=503, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
-    urls = {origin + "/explorar"}
+    urls = {origin + "/explorar", origin + "/instituicoes"}
     cursor = ""
     try:
         for _ in range(1000):
@@ -195,6 +201,17 @@ async def public_sitemap(request: Request):
             if not next_cursor:
                 break
             cursor = next_cursor
+        else:
+            raise RuntimeError("Sitemap exceeds the configured page limit")
+        cursor = ""
+        for _ in range(1000):
+            page = await run_in_threadpool(institutions.list_public_institutions, 100, cursor)
+            for institution in page["data"]["institutions"]:
+                if SLUG.fullmatch(institution["slug"]):
+                    urls.add(f"{origin}/instituicoes/{institution['slug']}")
+            cursor = page["data"].get("nextCursor")
+            if not cursor:
+                break
         else:
             raise RuntimeError("Sitemap exceeds the configured page limit")
     except Exception:

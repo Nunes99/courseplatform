@@ -2,6 +2,7 @@ import { CoursePlatformApi, ApiError } from './api.js';
 import { ChatWorkspace } from './chat.js';
 import { certificateWorkloadLabel, professionalCertificateTemplate } from './professional-certificate.js';
 import { cursorPaginationTemplate, moveCursorPage, resetCursorPagination } from './admin/pagination.js';
+import { renderInstitutionProfile } from './admin/institution-profile.js';
 import { focusPageHeading, installAccessibility } from './accessibility.js';
 import {
   applyBrandFavicon,
@@ -595,6 +596,8 @@ async function logout() {
   state.staff = [];
   history.replaceState(null, '', `${location.pathname}${location.search}`);
   renderAdminLogin();
+  await loadPublicMediaConfig();
+  applyBrandLogo();
 }
 
 function warmAdminCache() {
@@ -672,9 +675,9 @@ function renderAdminShell() {
             <img src="${iconUrl('video-playlist', blueIcon)}" alt="">
             <span>Vídeos</span>
           </a>
-          <a class="admin-nav" href="#/brand" data-admin-view="brand" aria-label="Marca" title="Marca">
+          <a class="admin-nav" href="#/brand" data-admin-view="brand" aria-label="Instituição" title="Perfil público e marca">
             <img src="${iconUrl('picture', blueIcon)}" alt="">
-            <span>Marca</span>
+            <span>Instituição</span>
           </a>
         ` : ''}
         <a class="admin-nav" href="#/certifications" data-admin-view="certifications" aria-label="Certificações" title="Certificações">
@@ -730,6 +733,7 @@ function renderAdminShell() {
   });
   root.querySelector('[data-admin-logout]')?.addEventListener('click', logout);
   startAdminPresenceHeartbeat();
+  refreshAdminBrand();
   api.adminChatRooms().then((result) => updateAdminChatUnread(result.unreadCount)).catch(() => {});
 }
 
@@ -9076,10 +9080,13 @@ async function renderBrandSettings() {
   main.innerHTML = `
     <div class="admin-page-heading">
       <div>
-        <p class="eyebrow">Identidade visual</p>
-        <h1>Marca</h1>
+        <p class="eyebrow">Presença pública</p>
+        <h1>Perfil da instituição</h1>
+        <p>Edite o que as pessoas veem e decida quando a instituição aparece na lista pública.</p>
       </div>
     </div>
+
+    <div id="institutionProfilePanel"></div>
 
     <section class="brand-settings-panel">
       <div class="brand-preview-card">
@@ -9088,8 +9095,8 @@ async function renderBrandSettings() {
           <span class="brand-preview-empty" id="brandLogoPreviewEmpty" ${displayLogo ? 'hidden' : ''}>Sem logótipo</span>
         </div>
         <div>
-          <h2>Logotipo da plataforma</h2>
-          <p>Este ficheiro é usado no cabeçalho, no painel administrativo, nos certificados e no favicon com fundo azul-marinho.</p>
+          <h2>Logótipo da instituição</h2>
+          <p>Este ficheiro pertence apenas a esta instituição e é usado no perfil público, no cabeçalho, no painel administrativo, nos certificados e no favicon com fundo azul-marinho.</p>
           <div class="brand-storage-status">
             <span class="status-pill ${storedInPlatform ? 'status-active' : (rawLogoUrl ? 'status-under-review' : 'status-inactive')}">
               ${storedInPlatform ? 'Guardado na plataforma' : (rawLogoUrl ? 'Ligação externa legada' : 'Não configurado')}
@@ -9120,6 +9127,7 @@ async function renderBrandSettings() {
   document.querySelector('#brandLogoForm').addEventListener('submit', saveBrandLogo);
   document.querySelector('#brandLogoForm').elements.logoFile.addEventListener('change', previewBrandLogoSelection);
   document.querySelector('#removeBrandLogo').addEventListener('click', removeBrandLogo);
+  await renderInstitutionProfile(document.querySelector('#institutionProfilePanel'), api);
   reportHeight();
 }
 
@@ -9570,8 +9578,7 @@ function applyBrandLogo() {
 }
 
 function brandLogoUrl() {
-  const rawUrl = state.media.logoUrl || localStorage.getItem('lssLogoUrl') || '';
-  return imageDisplayUrl(rawUrl);
+  return imageDisplayUrl(state.media.logoUrl || '');
 }
 
 async function loadPublicMediaConfig() {
@@ -9580,6 +9587,19 @@ async function loadPublicMediaConfig() {
     setMediaConfig(result.mediaConfig || result);
   } catch {
     setMediaConfig(localMediaConfig());
+  }
+}
+
+async function refreshAdminBrand() {
+  // Sem confirmação do servidor, não mostrar a marca de outra instituição.
+  setMediaConfig(localMediaConfig());
+  applyBrandLogo();
+  try {
+    const result = await api.adminMediaConfig();
+    setMediaConfig(result.mediaConfig || result);
+    applyBrandLogo();
+  } catch {
+    // A página da marca apresenta o erro; aqui a navegação continua disponível.
   }
 }
 
@@ -9606,19 +9626,19 @@ async function saveMediaConfig() {
 
 function cacheMediaConfig() {
   try {
-    localStorage.setItem('lssLogoUrl', state.media.logoUrl || '');
+    localStorage.setItem(mediaCacheKey('lssLogoUrl'), state.media.logoUrl || '');
   } catch {
     try {
-      localStorage.removeItem('lssLogoUrl');
+      localStorage.removeItem(mediaCacheKey('lssLogoUrl'));
     } catch {
       // A configuração persistida no backend continua a ser a fonte principal.
     }
   }
   try {
-    localStorage.setItem('lssVideoGallery', JSON.stringify(state.media.videos));
+    localStorage.setItem(mediaCacheKey('lssVideoGallery'), JSON.stringify(state.media.videos));
   } catch {
     try {
-      localStorage.removeItem('lssVideoGallery');
+      localStorage.removeItem(mediaCacheKey('lssVideoGallery'));
     } catch {
       // A configuração persistida no backend continua a ser a fonte principal.
     }
@@ -9630,16 +9650,21 @@ function setMediaConfig(mediaConfig = {}) {
   state.media.videos = Array.isArray(mediaConfig.videos) ? mediaConfig.videos : [];
 }
 
+// Um navegador pode servir várias instituições: a cópia local nunca é partilhada.
+function mediaCacheKey(name) {
+  return `${name}:${sessionStorage.getItem('courseAdminOrganizationId') || 'public'}`;
+}
+
 function localMediaConfig() {
   return {
-    logoUrl: localStorage.getItem('lssLogoUrl') || '',
+    logoUrl: localStorage.getItem(mediaCacheKey('lssLogoUrl')) || '',
     videos: localVideoGallery()
   };
 }
 
 function localVideoGallery() {
   try {
-    const parsed = JSON.parse(localStorage.getItem('lssVideoGallery') || '[]');
+    const parsed = JSON.parse(localStorage.getItem(mediaCacheKey('lssVideoGallery')) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];

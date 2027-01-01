@@ -73,10 +73,13 @@ class PublicPageTests(unittest.TestCase):
             {"organizationSlug": "escola-teste", "slug": "curso-a"}], "nextCursor": None}}
         withdrawn = {"data": {"entries": [], "nextCursor": None}}
         with patch.dict("os.environ", {"PUBLIC_CATALOG_ORIGIN": "https://catalogo.example.test"}), \
+             patch.object(public_pages.institutions, "list_public_institutions", return_value={
+                 "data": {"institutions": [{"slug": "escola-sem-cursos"}], "nextCursor": None}}), \
              patch.object(public_pages.editorial, "list_public_entries", side_effect=[published, published, withdrawn]):
             first = self.client.get("/sitemap.xml")
             self.assertEqual(200, first.status_code)
             self.assertIn("/instituicoes/escola-teste/cursos/curso-a", first.text)
+            self.assertIn("/instituicoes/escola-sem-cursos<", first.text)
             cached = self.client.get("/sitemap.xml", headers={"If-None-Match": first.headers["etag"]})
             self.assertEqual(304, cached.status_code)
             after = self.client.get("/sitemap.xml", headers={"If-None-Match": first.headers["etag"]})

@@ -6,6 +6,20 @@ Este documento é o gate técnico antes de ativar uma segunda instituição. Ele
 distingue comportamento verificado, compatibilidade transitória e trabalho que
 ainda bloqueia o encerramento da M2.
 
+## Correção de 31 de dezembro de 2026
+
+Testes A/B em PostgreSQL mostraram que a tabela abaixo dava como isoladas
+operações que não o estavam: estrutura e versões de cursos, aulas, calendário,
+turmas, grupos e matrículas, e a criação de cursos, estudantes e staff. Foram
+corrigidas em `backend/courseplatform/organization_scope.py` e
+`20261231060000_scope_default_student_membership.sql`. **Aplicar a
+migração antes de publicar o código.** É aditiva e regista o componente `tenancy`;
+a versão `application` não muda, por isso o código anterior continua compatível.
+Canais e templates partilhados passaram a ser alteráveis apenas pela instituição inicial. O gate é agora
+`tests/test_institution_isolation_postgres.py`, executado no CI.
+
+O logótipo e os vídeos institucionais ainda são globais e são tratados à parte.
+
 ## Verificado
 
 | Área | Evidência | Estado |
